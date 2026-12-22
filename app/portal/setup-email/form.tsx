@@ -32,13 +32,14 @@ export function EmailSetupForm({ initialEmail }: { initialEmail: string }) {
         setError(result.error);
         return;
       }
-      if (!("sentTo" in result) || !result.sentTo) {
+      const targetEmail = "sentTo" in result ? result.sentTo : undefined;
+      if (typeof targetEmail !== "string") {
         setError("A verification code could not be sent. Please try again.");
         return;
       }
-      setSentTo(result.sentTo);
-      setEmail(result.sentTo);
-      setMessage(`Verification code sent to ${result.sentTo}.`);
+      setSentTo(targetEmail);
+      setEmail(targetEmail);
+      setMessage(`Verification code sent to ${targetEmail}.`);
     } catch {
       setError("Unable to send a verification code. Please try again.");
     } finally {

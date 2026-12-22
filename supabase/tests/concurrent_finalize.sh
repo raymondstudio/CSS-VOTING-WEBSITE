@@ -17,10 +17,10 @@ values
   ('$admin_user_id', 'authenticated', 'authenticated', '$admin_user_id@test.invalid', '', now(), now());
 insert into public.admin_roles (user_id, role) values ('$admin_user_id', 'admin');
 insert into public.authorized_students
-  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required)
+  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required, email_setup_required)
 values
   ('$student_id', '$student_user_id', upper('$student_user_id'), 'Concurrent Finalization Student',
-   true, 'verified', false);
+   true, 'verified', false, false);
 insert into public.elections (id, title, status, starts_at, ends_at)
 values ('$election_id', 'Concurrent finalization test', 'upcoming', now() - interval '1 minute', now() + interval '10 minutes');
 insert into public.election_eligibility (election_id, student_id)
