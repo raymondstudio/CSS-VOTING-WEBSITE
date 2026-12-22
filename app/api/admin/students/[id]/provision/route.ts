@@ -17,6 +17,11 @@ export async function POST(
     const context = await getAdminContext();
     if (!context) return Response.json({ error: "Administrator access is required." }, { status: 403 });
 
+    const { id } = await params;
+    if (!uuidPattern.test(id)) {
+      return Response.json({ error: "Student record was not found." }, { status: 404 });
+    }
+
     let body: unknown;
     try {
       body = await request.json();
@@ -30,11 +35,6 @@ export async function POST(
         : "";
     if (!/^[A-Za-z0-9._/-]{4,64}$/.test(initialPassword)) {
       return Response.json({ error: "Enter a valid Student ID to continue." }, { status: 400 });
-    }
-
-    const { id } = await params;
-    if (!uuidPattern.test(id)) {
-      return Response.json({ error: "Student record was not found." }, { status: 404 });
     }
 
     const { data: student, error: studentError } = await context.supabase

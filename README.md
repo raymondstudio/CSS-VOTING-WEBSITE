@@ -61,7 +61,7 @@ A student promoted to administrator must first be imported, provisioned, complet
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
 
-The service-role key is used only by server-side student sign-in lookup and account provisioning. It is imported through a `server-only` module, is not included in client components, and must remain in a private server environment variable.
+The service-role key is used only by server-side student sign-in, account provisioning, and password-recovery lookups. It is imported through a `server-only` module, is not included in client components, and must remain in a private server environment variable.
 
 ### Safe migration recovery
 

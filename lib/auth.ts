@@ -34,7 +34,17 @@ export async function getAdminContext() {
 
   const { data: isAdmin, error } = await context.supabase.rpc("is_admin");
   if (error) throw new Error(`Unable to verify administrator access: ${error.message}`);
-  return isAdmin ? context : null;
+  if (!isAdmin) return null;
+
+  const studentContext = await getCurrentStudent();
+  if (
+    studentContext &&
+    (studentContext.student.password_setup_required ||
+      studentContext.student.email_setup_required)
+  ) {
+    return null;
+  }
+  return context;
 }
 
 export async function requireStudent(

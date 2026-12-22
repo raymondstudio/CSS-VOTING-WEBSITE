@@ -28,7 +28,7 @@ export function EmailSetupForm({ initialEmail }: { initialEmail: string }) {
         router.refresh();
         return;
       }
-      if ("error" in result) {
+      if ("error" in result && typeof result.error === "string") {
         setError(result.error);
         return;
       }
