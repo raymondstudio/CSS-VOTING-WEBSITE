@@ -4,6 +4,8 @@ import { DepartmentBrand } from "@/components/brand";
 import { requireAdmin } from "@/lib/auth";
 import { signOutAdmin } from "./actions";
 
+export const instant = false;
+
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
 

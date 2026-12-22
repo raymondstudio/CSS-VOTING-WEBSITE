@@ -3,6 +3,8 @@ import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
 import { getVisibleElectionResults } from "@/lib/election-data";
 
+export const instant = false;
+
 export default async function ResultsPage() {
   const data = await getVisibleElectionResults();
   const groupedResults = data.state === "ready"

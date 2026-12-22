@@ -4,6 +4,8 @@ import { DepartmentBrand } from "@/components/brand";
 import { Countdown } from "@/components/countdown";
 import { getElectionOverview } from "@/lib/election-data";
 
+export const instant = false;
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-GB", {
     dateStyle: "long",

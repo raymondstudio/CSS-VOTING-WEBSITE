@@ -5,6 +5,8 @@ import { getCurrentStudent } from "@/lib/auth";
 import { redirect } from "next/navigation";
 import { signOutStudent } from "./actions";
 
+export const instant = false;
+
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const context = await getCurrentStudent();
   if (!context) redirect("/login");
