@@ -88,6 +88,9 @@ export async function verifyStudentEmailCode(token: string) {
   if (error) {
     return { error: "That verification code is invalid or expired. Request a new code and try again." };
   }
+  if (!data.user) {
+    return { error: "The email could not be verified. Request a new code and try again." };
+  }
 
   if (
     data.user.email?.toLowerCase() !== pendingEmail ||
