@@ -20,8 +20,8 @@ export function generateStaticParams() {
 export default async function AdminSectionPage({ params }: { params: Promise<{ section: string }> }) {
   const { section } = await params;
   const content = titles[section] ?? {
-    title: "Administration section",
-    description: "This section is pending backend implementation.",
+    title: "Section not found",
+    description: "The requested administration section does not exist.",
   };
 
   return (
