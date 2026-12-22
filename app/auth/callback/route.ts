@@ -1,8 +1,9 @@
-import { NextRequest, NextResponse } from "next/server";
+import { connection, NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { getSiteUrl } from "@/lib/site-url";
 
 export async function GET(request: NextRequest) {
+  await connection();
   const callbackUrl = request.nextUrl;
   const siteUrl = getSiteUrl();
   const nextPath =
