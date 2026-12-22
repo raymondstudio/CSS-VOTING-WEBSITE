@@ -54,7 +54,7 @@ export default function LoginPage() {
             <LockKeyhole className="size-5" />
           </div>
           <h1 className="mt-7 text-4xl font-semibold tracking-tight text-navy">Student sign in</h1>
-          <p className="mt-3 text-sm leading-6 text-navy/60">Use your matriculation number and the password assigned by an election administrator.</p>
+          <p className="mt-3 text-sm leading-6 text-navy/60">Sign in with your matriculation number. On your first sign-in, your password is your Student ID.</p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <label className="block">
@@ -70,7 +70,7 @@ export default function LoginPage() {
               />
             </label>
             <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">Password</span>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">Password (initially your Student ID)</span>
               <span className="relative block">
                 <input
                   required
@@ -86,7 +86,7 @@ export default function LoginPage() {
                 </button>
               </span>
               <span className="mt-2 block text-xs leading-5 text-navy/50">
-                First sign-in: use the one-time activation code from your administrator. You’ll create a private password before entering the portal.
+                Your Student ID is only a temporary first password. You must create a private password and verify a recovery email before you can enter the portal or vote.
               </span>
             </label>
             {error && <div role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</div>}
@@ -94,6 +94,9 @@ export default function LoginPage() {
               {loading ? "Signing in…" : "Continue"} <ArrowRight className="size-4" />
             </button>
           </form>
+          <Link href="/forgot-password" className="mt-5 inline-flex text-sm font-semibold text-cobalt hover:underline">
+            Forgot your password?
+          </Link>
         </div>
       </section>
     </main>

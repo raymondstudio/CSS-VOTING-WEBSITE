@@ -4,18 +4,36 @@ import { cookies } from "next/headers";
 import { getCurrentStudent } from "@/lib/auth";
 import { hashActivationCode } from "@/lib/student-auth";
 
-export async function setStudentPassword(password: string, confirmation: string) {
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function setStudentPassword(
+  password: string,
+  confirmation: string,
+  email: string,
+) {
   if (password.length < 12 || password.length > 128) {
     return { error: "Choose a password between 12 and 128 characters." };
   }
   if (password !== confirmation) {
     return { error: "The passwords do not match." };
   }
+  const recoveryEmail = email.trim().toLowerCase();
+  if (
+    recoveryEmail.length > 254 ||
+    !emailPattern.test(recoveryEmail) ||
+    recoveryEmail.endsWith("@login.invalid")
+  ) {
+    return { error: "Enter a valid personal email address." };
+  }
 
   const context = await getCurrentStudent();
   if (!context) return { error: "Sign in again to continue." };
   if (!context.student.password_setup_required) {
-    return { destination: "/portal" };
+    return {
+      destination: context.student.email_setup_required
+        ? "/portal/setup-email"
+        : "/portal",
+    };
   }
 
   const cookieStore = await cookies();
@@ -24,9 +42,12 @@ export async function setStudentPassword(password: string, confirmation: string)
     return { error: "Your new password must be different from the one-time activation code." };
   }
 
-  const { error: passwordError } = await context.supabase.auth.updateUser({ password });
+  const { error: passwordError } = await context.supabase.auth.updateUser({
+    password,
+    email: recoveryEmail,
+  });
   if (passwordError) {
-    return { error: "The password could not be updated. Choose a stronger password and try again." };
+    return { error: "The password or recovery email could not be updated. Check the email and try again." };
   }
 
   const { error: setupError } = await context.supabase.rpc("complete_student_password_setup");
@@ -42,5 +63,5 @@ export async function setStudentPassword(password: string, confirmation: string)
     path: "/",
     maxAge: 0,
   });
-  return { destination: "/portal" };
+  return { destination: "/portal/setup-email" };
 }

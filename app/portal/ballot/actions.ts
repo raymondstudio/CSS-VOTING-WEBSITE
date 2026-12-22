@@ -8,7 +8,7 @@ const unavailableMessage = "The ballot could not be updated. Check the election 
 export async function startBallot(electionId: string) {
   if (!uuidPattern.test(electionId)) return { error: unavailableMessage };
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required) {
+  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
     return { error: "Sign in and complete account setup before voting." };
   }
 
@@ -32,7 +32,7 @@ export async function saveDraftSelection(
     return { error: unavailableMessage };
   }
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required) {
+  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
     return { error: "Sign in and complete account setup before voting." };
   }
 
@@ -58,7 +58,7 @@ export async function saveDraftSelection(
 export async function finalizeBallot(electionId: string) {
   if (!uuidPattern.test(electionId)) return { error: unavailableMessage };
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required) {
+  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
     return { error: "Sign in and complete account setup before voting." };
   }
 

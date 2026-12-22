@@ -11,16 +11,18 @@ values
   ('10000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'incomplete@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'suspended@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000007', 'authenticated', 'authenticated', 'activation@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000008', 'authenticated', 'authenticated', 'email-pending@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'admin@test.invalid', '', now(), now());
 
 insert into public.authorized_students
-  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required)
+  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required, email_setup_required)
 values
-  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'Ineligible Student', false, 'verified', false),
-  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'Eligible Student', true, 'verified', false),
-  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'Incomplete Student', true, 'verified', false),
-  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false),
-  ('20000000-0000-0000-0000-000000000007', null, 'TEST/007', 'Activation Student', true, 'verified', true);
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'Ineligible Student', false, 'verified', false, false),
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'Eligible Student', true, 'verified', false, false),
+  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'Incomplete Student', true, 'verified', false, false),
+  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false, false),
+  ('20000000-0000-0000-0000-000000000007', null, 'TEST/007', 'Activation Student', true, 'verified', true, true),
+  ('20000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000008', 'TEST/008', 'Email Pending Student', true, 'verified', false, true);
 
 insert into public.admin_roles (user_id, role)
 values ('10000000-0000-0000-0000-000000000005', 'admin');
@@ -41,7 +43,8 @@ from public.elections e
 cross join public.authorized_students s
 where s.id in (
   '20000000-0000-0000-0000-000000000003',
-  '20000000-0000-0000-0000-000000000004'
+  '20000000-0000-0000-0000-000000000004',
+  '20000000-0000-0000-0000-000000000008'
 );
 
 insert into public.positions (id, election_id, title, sort_order, active)
@@ -535,6 +538,62 @@ select is(
   (select password_setup_required from public.authorized_students where id = '20000000-0000-0000-0000-000000000007'),
   false,
   'Completed activation clears the forced password-setup flag'
+);
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', true);
+select is(
+  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000001')),
+  false,
+  'A student without a verified recovery email is not eligible to vote'
+);
+select extensions.throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Student account setup is incomplete',
+  'A student cannot create a ballot before verifying a recovery email'
+);
+reset role;
+
+update auth.users
+set email = 'email-pending@example.com',
+    email_confirmed_at = now()
+where id = '10000000-0000-0000-0000-000000000008';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', true);
+select lives_ok(
+  $$select public.complete_student_email_setup()$$,
+  'A confirmed non-placeholder Auth email completes email setup'
+);
+select is(
+  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000001')),
+  true,
+  'A student becomes eligible after the database confirms email setup'
+);
+select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001') as email_gate_ballot \gset
+insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
+values
+  (:'email_gate_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001'),
+  (:'email_gate_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003');
+reset role;
+update public.authorized_students
+set email_setup_required = true
+where id = '20000000-0000-0000-0000-000000000008';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', true);
+select extensions.throws_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Student account setup is incomplete',
+  'Email setup gate prevents finalizing an existing draft'
+);
+reset role;
+select is(
+  (select count(*)::bigint from public.voter_participation
+   where election_id = '30000000-0000-0000-0000-000000000001'
+     and student_id = '20000000-0000-0000-0000-000000000008'),
+  0::bigint,
+  'Blocked finalization records no turnout or ballot'
 );
 
 select * from extensions.finish();

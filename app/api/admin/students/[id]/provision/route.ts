@@ -1,6 +1,6 @@
 import { getAdminContext } from "@/lib/auth";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { authAliasForStudent, createActivationCode, hashActivationCode } from "@/lib/student-auth";
+import { authAliasForStudent, hashActivationCode } from "@/lib/student-auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -12,6 +12,21 @@ export async function POST(
   try {
     if (!isSameOriginRequest(request)) {
       return Response.json({ error: "Request origin is not allowed." }, { status: 403 });
+    }
+
+    let body: unknown;
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json({ error: "Student ID is required." }, { status: 400 });
+    }
+    const initialPassword =
+      typeof body === "object" && body !== null && "studentId" in body &&
+      typeof body.studentId === "string"
+        ? body.studentId.trim()
+        : "";
+    if (!/^[A-Za-z0-9._/-]{4,64}$/.test(initialPassword)) {
+      return Response.json({ error: "Enter a valid Student ID to continue." }, { status: 400 });
     }
 
     const context = await getAdminContext();
@@ -39,11 +54,10 @@ export async function POST(
       return Response.json({ error: "This student already has an Auth account. Use the trusted account-recovery process." }, { status: 409 });
     }
 
-    const activationCode = createActivationCode();
     const authAdmin = createAdminClient();
     const { data: createdUser, error: createError } = await authAdmin.auth.admin.createUser({
       email: authAliasForStudent(student.id),
-      password: activationCode,
+      password: initialPassword,
       email_confirm: true,
     });
     if (createError || !createdUser.user) {
@@ -54,7 +68,7 @@ export async function POST(
     const { error: linkError } = await context.supabase.rpc("provision_student_auth", {
       p_student_id: student.id,
       p_auth_user_id: createdUser.user.id,
-      p_code_hash: hashActivationCode(activationCode),
+      p_code_hash: hashActivationCode(initialPassword),
       p_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     });
 
@@ -67,7 +81,7 @@ export async function POST(
       return Response.json({ error: "Student account could not be linked. Contact the system administrator." }, { status: 500 });
     }
 
-    return Response.json({ success: true, activationCode, expiresInHours: 24 });
+    return Response.json({ success: true, expiresInHours: 24 });
   } catch (error) {
     console.error("Student provisioning failed.", error instanceof Error ? error.message : "Unknown server error");
     return Response.json({ error: "Student account provisioning is temporarily unavailable." }, { status: 500 });

@@ -3,10 +3,7 @@
 import { cookies } from "next/headers";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import {
-  authAliasForStudent,
-  hashActivationCode,
-} from "@/lib/student-auth";
+import { hashActivationCode } from "@/lib/student-auth";
 import { normalizeMatriculationNumber } from "@/lib/matriculation";
 
 const genericSignInError = "The matriculation number or password is incorrect, or the account is not active.";
@@ -21,7 +18,7 @@ export async function signInStudent(matriculationNumber: string, password: strin
     const admin = createAdminClient();
     const { data: student, error: lookupError } = await admin
       .from("authorized_students")
-      .select("id, eligible, account_status, password_setup_required")
+      .select("id, auth_user_id, eligible, account_status, password_setup_required, email_setup_required")
       .eq("matriculation_number", matriculation)
       .maybeSingle();
 
@@ -37,9 +34,28 @@ export async function signInStudent(matriculationNumber: string, password: strin
       return { error: genericSignInError };
     }
 
+    if (!student.auth_user_id) return { error: genericSignInError };
+    const { data: authRecord, error: authLookupError } = await admin.auth.admin.getUserById(
+      student.auth_user_id,
+    );
+    if (authLookupError) {
+      console.error("Student Auth identity lookup failed.", authLookupError.message);
+      return { error: "Authentication is temporarily unavailable. Please try again." };
+    }
+
+    const authEmail = authRecord.user.email;
+    if (!authEmail) return { error: genericSignInError };
+    if (
+      !student.email_setup_required &&
+      (!authRecord.user.email_confirmed_at || authEmail.toLowerCase().endsWith("@login.invalid"))
+    ) {
+      console.error("Student email setup state does not match the Auth identity.");
+      return { error: "Authentication is temporarily unavailable. Please contact an administrator." };
+    }
+
     const supabase = await createClient();
     const { error: signInError } = await supabase.auth.signInWithPassword({
-      email: authAliasForStudent(student.id),
+      email: authEmail,
       password,
     });
     if (signInError) return { error: genericSignInError };
@@ -80,7 +96,9 @@ export async function signInStudent(matriculationNumber: string, password: strin
     return {
       destination: student.password_setup_required
         ? "/portal/setup-password"
-        : "/portal",
+        : student.email_setup_required
+          ? "/portal/setup-email"
+          : "/portal",
     };
   } catch (error) {
     console.error(

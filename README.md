@@ -6,7 +6,7 @@ This repository contains a Next.js implementation of the FUTMINNA Cyber Security
 
 - Premium public landing page with configured election dates and countdown
 - Temporary department wordmark and replaceable official-logo slot
-- Matriculation-number student sign-in and forced one-time account activation
+- Matriculation-number sign-in with forced private-password and verified-email setup
 - Student dashboard, private draft ballot, final review, and atomic submission
 - Results page gated by database publication state
 - Administrator-only roster import, account provisioning, election controls, candidate management, and announcements
@@ -40,7 +40,7 @@ Without Supabase variables, public pages show an explicit setup/unavailable stat
 ## Supabase setup
 
 1. Create a Supabase project.
-2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`.
+2. Add `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `NEXT_PUBLIC_SITE_URL` to `.env.local`.
 3. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only and never expose it to client code.
 4. Before running any migration, use a direct PostgreSQL connection to inspect state:
    ```bash
@@ -51,12 +51,13 @@ Without Supabase variables, public pages show an explicit setup/unavailable stat
    - `supabase/migrations/202612220302_harden_election_integrity.sql`
    - `supabase/migrations/202612220303_student_activation_and_roster.sql`
    - `supabase/migrations/202612220304_administration_and_candidate_media.sql`
-6. Enable the Supabase Auth email/password provider. Admin-created student accounts use an internal synthetic Auth alias (`student-<student UUID>@login.invalid`); this is not a collected/contact email and is never returned by application pages. Activation is confirmed by the server, not by email.
+   - `supabase/migrations/202612220305_student_email_verification.sql`
+6. Enable the Supabase Auth email/password provider and email confirmations. Student accounts use an internal synthetic Auth alias (`student-<student UUID>@login.invalid`) until they add a personal address. In Supabase Auth settings, disable **Secure email change** so verification does not require the inaccessible synthetic address, and set the **Change email address** template to include `{{ .Token }}` for the six-digit OTP. Configure the project Site URL and redirect allow-list to include `${NEXT_PUBLIC_SITE_URL}/auth/callback`.
 7. If no administrator exists, create a trusted bootstrap administrator Auth account through the Supabase Dashboard, copy its Auth UUID, and run `insert into public.admin_roles (user_id, role) values ('<AUTH_USER_UUID>'::uuid, 'admin');` in the trusted SQL editor. Sign in through **Administrator sign in**. There is no public admin registration or role-grant flow.
-8. Use **Administrator sign in** to import only the approved CSV fields (`full_name`, `matriculation_number`), preview it, and explicitly commit. Future students are added through this same workflow; Student IDs are not needed in the roster CSV. Student accounts are provisioned individually; their one-time activation codes are shown once and must be delivered privately.
+8. Use **Administrator sign in** to import only the approved CSV fields (`full_name`, `matriculation_number`), preview it, and explicitly commit. Future students are added through this same workflow; Student IDs are not included in the CSV. During individual account provisioning, the administrator enters a Student ID as the temporary password; the student changes it and verifies a personal email before portal or voting access.
 9. Configure and verify the election schedule, positions, candidates, and administrator roles before opening voting. Results remain hidden until an administrator closes and explicitly publishes them.
 
-A student promoted to administrator must first be imported, provisioned, and complete password setup. A trusted database operator can then add that linked Auth UUID to `admin_roles`; the student portal shows the administration link only when `is_admin()` authorizes the session, and all `/admin` routes independently enforce the server-side role check.
+A student promoted to administrator must first be imported, provisioned, complete password setup, and verify a recovery email. A trusted database operator can then add that linked Auth UUID to `admin_roles`; the student portal shows the administration link only when `is_admin()` authorizes the session, and all `/admin` routes independently enforce the server-side role check.
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
 
@@ -91,7 +92,7 @@ The migration establishes:
 - Announcements and audit logs
 - Row-level security policies
 
-The first migration defines the base schema. Apply migrations 302-304 in order for anonymous final ballots, hardened RPCs, student activation, roster import, audited administrator operations, and candidate media storage.
+The first migration defines the base schema. Migrations 302-305 add anonymous final ballots, hardened RPCs, student activation, roster import, audited administrator operations, candidate media storage, and the verified-email voting gate. Migration 305 is forward-only: inspect live migration state first and never replay earlier migrations against a database that has already received them.
 
 ## Secret ballot schema decision
 
@@ -114,7 +115,7 @@ The follow-up migration adds:
 
 Direct SQL access to student-linked draft records is limited by RLS. Privileged credentials must remain server-only. Public result access is through the publication-checked aggregation function; raw final ballot tables are not granted to client roles.
 
-Database behavior tests live in `supabase/tests/election_security.sql` and `supabase/tests/concurrent_finalize.sh`. They are intended to run against a disposable Supabase/PostgreSQL test database after applying all four migrations:
+Database behavior tests live in `supabase/tests/election_security.sql` and `supabase/tests/concurrent_finalize.sh`. They are intended to run against a disposable Supabase/PostgreSQL test database after applying all five migrations:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/election_security.sql
@@ -145,10 +146,12 @@ supabase/migrations/    PostgreSQL and RLS migration
 
 - The authorized roster stores only full name and normalized matriculation number as student identity fields. Auth links, global eligibility, account status, activation state, and audit records are internal control metadata.
 - Roster CSV import requires `full_name` and `matriculation_number`, ignores unrelated columns, rejects invalid/duplicate normalized numbers, is limited to 5 MB / 10,000 rows, and executes as one database transaction. Existing names are preserved unless the administrator explicitly selects the update option; CSV imports do not modify Auth links or eligibility.
-- Account provisioning creates a random 192-bit one-time code, stores only its SHA-256 hash in a table inaccessible to client roles, and expires it after 24 hours. Successful first sign-in consumes it once and requires a new 12-character-minimum password. The administrator must deliver the code offline and must not store it in screenshots or tickets.
+- Account provisioning accepts the Student ID as the temporary Auth password, stores only its SHA-256 hash for one-time activation, and expires activation after 24 hours. Successful first sign-in consumes it once, requires a new 12-character-minimum password, and requires a verified recovery email before voting. Student IDs are intentionally not imported or stored in the roster.
 - Student sign-in has no application-level rate limiter; enforce appropriate Supabase Auth and deployment-edge throttles before production. There is also no self-service activation recovery or code reissue flow, so interrupted provisioning requires trusted administrator intervention.
-- The login form tells students to use the administrator-issued one-time activation code for first sign-in, then their new private password. Student IDs from class lists must not be used as passwords or imported into the roster.
-- Auth uses Supabase's email/password provider with an internal synthetic alias because Supabase password sign-in requires an email or phone identifier. Confirm on the actual Supabase project that `.invalid` aliases are accepted by its Auth configuration before issuing any student accounts. No email is sent by the provisioning route.
+- The login form identifies the Student ID as the temporary first password. This credential is predictable to anyone with the student list: keep that list private, provision accounts only through the trusted admin page, and understand that an attacker with the list could claim an unactivated account during its 24-hour activation window. A random privately delivered activation code is safer and should be preferred for any public or high-stakes election.
+- Auth uses Supabase's email/password provider with an internal synthetic alias because password sign-in requires an email or phone identifier. After email verification, sign-in resolves the linked Auth user's current email server-side, rather than assuming the synthetic alias is unchanged. Confirm on the actual project that `.invalid` aliases are accepted before issuing accounts.
+- Email verification is required by both application routing and database controls: RLS hides existing drafts, draft-selection validation blocks writes, and triggers block ballot creation or participation until the Auth email is confirmed. Password recovery accepts matriculation numbers, returns the same response regardless of account existence, and sends reset instructions only to a confirmed personal email.
+- Supabase Auth settings are required for email setup: email confirmations enabled, **Secure email change** disabled (the old synthetic alias cannot receive mail), the Change email address template includes `{{ .Token }}`, and the redirect allow-list includes the production callback URL. The reset-password flow also requires the production `NEXT_PUBLIC_SITE_URL`.
 - The result page calls only the publication-checked aggregate RPC. Raw participation, student-linked drafts, and anonymous candidate selections are not granted to client roles. Admin aggregate statistics do not expose choices.
 - Election transitions are explicit; scheduled pause estimates never cause automatic resumption. Voting opens/closes only through authorized database functions and database time-window checks.
 - Candidate photos are public media after upload. The admin upload route restricts type, checks file signatures, and enforces the 5 MB limit; do not upload private or sensitive imagery.

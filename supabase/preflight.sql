@@ -13,9 +13,9 @@ begin
     execute
       'select coalesce(string_agg(version::text, '','' order by version::text), ''none'')
        from supabase_migrations.schema_migrations
-       where version::text in ($1, $2, $3, $4)'
+       where version::text in ($1, $2, $3, $4, $5)'
     into applied_versions
-    using '202612220301', '202612220302', '202612220303', '202612220304';
+    using '202612220301', '202612220302', '202612220303', '202612220304', '202612220305';
     raise notice 'Election migration versions recorded: %', applied_versions;
   end if;
 end;
@@ -55,6 +55,16 @@ begin
 
   raise notice 'public.election_status type: %', to_regtype('public.election_status');
   raise notice 'public.is_admin(): %', to_regprocedure('public.is_admin()');
+  raise notice 'public.complete_student_email_setup(): %',
+    to_regprocedure('public.complete_student_email_setup()');
+  raise notice 'authorized_students.email_setup_required column: %',
+    exists (
+      select 1
+      from information_schema.columns
+      where table_schema = 'public'
+        and table_name = 'authorized_students'
+        and column_name = 'email_setup_required'
+    );
 end;
 $election_objects_check$;
 

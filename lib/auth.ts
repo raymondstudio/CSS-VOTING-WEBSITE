@@ -16,7 +16,7 @@ export async function getCurrentStudent() {
 
   const { data: student, error } = await context.supabase
     .from("authorized_students")
-    .select("id, full_name, matriculation_number, eligible, account_status, password_setup_required")
+    .select("id, full_name, matriculation_number, eligible, account_status, password_setup_required, email_setup_required")
     .eq("auth_user_id", context.user.id)
     .maybeSingle();
 
@@ -37,11 +37,16 @@ export async function getAdminContext() {
   return isAdmin ? context : null;
 }
 
-export async function requireStudent(options: { allowPasswordSetup?: boolean } = {}) {
+export async function requireStudent(
+  options: { allowPasswordSetup?: boolean; allowEmailSetup?: boolean } = {},
+) {
   const context = await getCurrentStudent();
   if (!context) redirect("/login");
   if (context.student.password_setup_required && !options.allowPasswordSetup) {
     redirect("/portal/setup-password");
+  }
+  if (context.student.email_setup_required && !options.allowEmailSetup) {
+    redirect("/portal/setup-email");
   }
   return context;
 }

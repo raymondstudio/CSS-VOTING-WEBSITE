@@ -12,6 +12,7 @@ type Student = {
   account_status: string;
   auth_user_id: string | null;
   password_setup_required: boolean;
+  email_setup_required: boolean;
 };
 
 type RosterPreview = {
@@ -37,7 +38,8 @@ export function AdminStudents({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
-  const [provisioned, setProvisioned] = useState<{ studentId: string; code: string } | null>(null);
+  const [initialPasswords, setInitialPasswords] = useState<Record<string, string>>({});
+  const [provisioningFor, setProvisioningFor] = useState<string | null>(null);
 
   async function sendRoster(path: string) {
     if (!file) return;
@@ -94,27 +96,30 @@ export function AdminStudents({
   async function provision(studentId: string) {
     setError("");
     setMessage("");
+    const initialPassword = initialPasswords[studentId]?.trim() ?? "";
+    if (!initialPassword) {
+      setError("Enter the student's Student ID to provision the account.");
+      return;
+    }
+    setProvisioningFor(studentId);
     try {
-      const response = await fetch(`/api/admin/students/${studentId}/provision`, { method: "POST" });
+      const response = await fetch(`/api/admin/students/${studentId}/provision`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ studentId: initialPassword }),
+      });
       const result = await response.json();
       if (!response.ok) {
         setError(result.error ?? "Account provisioning failed.");
         return;
       }
-      setProvisioned({ studentId, code: result.activationCode });
+      setInitialPasswords((current) => ({ ...current, [studentId]: "" }));
+      setMessage("Account created. The student must sign in with their Student ID, create a private password, and verify a recovery email before voting.");
       router.refresh();
     } catch {
       setError("Student account provisioning is unavailable.");
-    }
-  }
-
-  async function copyActivationCode() {
-    if (!provisioned) return;
-    try {
-      await navigator.clipboard.writeText(provisioned.code);
-      setMessage("One-time code copied. Deliver it to the student through an approved offline channel.");
-    } catch {
-      setError("Clipboard access failed. Select and copy the displayed code manually.");
+    } finally {
+      setProvisioningFor(null);
     }
   }
 
@@ -126,7 +131,8 @@ export function AdminStudents({
           CSV headers must include <code>full_name</code> and <code>matriculation_number</code>. Uploads are limited to 5 MB and 10,000 rows. Preview validates the file; importing is a single database transaction.
         </p>
         <p className="mt-2 text-xs leading-5 text-navy/45">
-          Do not include Student IDs in the roster. After import, issue each account a separate one-time activation code and deliver it privately.
+          Do not include Student IDs in the roster. During account provisioning, enter the Student ID as a temporary password; it is not saved by this page. The student must replace it and verify an email before accessing the ballot.
+          Anyone who has the roster may know these temporary passwords, so keep the roster private and provision accounts only through the trusted admin page.
         </p>
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
           <label className="block flex-1">
@@ -193,15 +199,6 @@ export function AdminStudents({
         )}
       </section>
 
-      {provisioned && (
-        <section className="mt-5 border-l-2 border-brass bg-white p-6">
-          <h2 className="font-semibold text-navy">One-time activation code</h2>
-          <p className="mt-2 break-all font-mono text-lg text-cobalt">{provisioned.code}</p>
-          <p className="mt-2 text-sm leading-6 text-navy/55">This code is shown once and expires in 24 hours. Deliver it to the student offline. It is not stored in readable form.</p>
-          <button type="button" onClick={() => void copyActivationCode()} className="mt-4 h-10 border border-navy/15 px-4 text-sm font-bold text-navy">Copy code</button>
-        </section>
-      )}
-
       {message && <p role="status" className="mt-4 border-l-2 border-[#4f9a72] bg-white px-4 py-3 text-sm text-navy">{message}</p>}
       {error && <p role="alert" className="mt-4 border-l-2 border-red bg-white px-4 py-3 text-sm text-navy">{error}</p>}
 
@@ -253,9 +250,37 @@ export function AdminStudents({
                   </td>
                   <td className="px-4 py-4">
                     {student.auth_user_id ? (
-                      <span className="text-xs text-navy/50">{student.password_setup_required ? "Setup pending" : "Active"}</span>
+                      <span className="text-xs text-navy/50">
+                        {student.password_setup_required
+                          ? "Password setup pending"
+                          : student.email_setup_required
+                            ? "Email verification pending"
+                            : "Active"}
+                      </span>
                     ) : (
-                      <button type="button" onClick={() => void provision(student.id)} className="h-9 border border-cobalt px-3 text-xs font-bold text-cobalt">Issue activation</button>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          autoCapitalize="characters"
+                          aria-label={`Temporary Student ID password for ${student.full_name}`}
+                          placeholder="Student ID"
+                          value={initialPasswords[student.id] ?? ""}
+                          onChange={(event) => setInitialPasswords((current) => ({
+                            ...current,
+                            [student.id]: event.target.value,
+                          }))}
+                          className="h-9 w-28 border border-navy/15 px-2 text-xs"
+                        />
+                        <button
+                          type="button"
+                          disabled={provisioningFor !== null}
+                          onClick={() => void provision(student.id)}
+                          className="h-9 border border-cobalt px-3 text-xs font-bold text-cobalt disabled:opacity-50"
+                        >
+                          {provisioningFor === student.id ? "Creating…" : "Create account"}
+                        </button>
+                      </div>
                     )}
                   </td>
                 </tr>

@@ -27,7 +27,9 @@ export default async function PortalLayout({ children }: { children: React.React
               ["/portal/ballot", "My ballot", Vote],
               ["/results", "Results", BarChart3],
               ["/portal/settings", "Settings", Settings],
-              ...(isAdmin ? [["/admin", "Administration", Shield] as const] : []),
+              ...(isAdmin && !context.student.password_setup_required && !context.student.email_setup_required
+                ? [["/admin", "Administration", Shield] as const]
+                : []),
             ].map(([href, label, Icon]) => (
               <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 transition hover:bg-white/8 hover:text-white">
                 <Icon className="size-4" /> {String(label)}
