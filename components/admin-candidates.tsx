@@ -2,7 +2,7 @@
 
 import { type FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { saveCandidate, setCandidateDisqualified } from "@/app/admin/candidates/actions";
+import { setCandidateDisqualified } from "@/app/admin/candidates/actions";
 
 type Election = { id: string; title: string; status: string };
 type Position = { id: string; election_id: string; title: string; active: boolean };
@@ -47,9 +47,10 @@ export function AdminCandidates({
     setMessage("");
     startTransition(async () => {
       try {
-        const result = await saveCandidate(form);
-        if (result.error) {
-          setError(result.error);
+        const response = await fetch("/api/admin/candidates", { method: "POST", body: form });
+        const result = await response.json();
+        if (!response.ok) {
+          setError(result.error ?? "Candidate could not be saved.");
           return;
         }
         setMessage(editing ? "Candidate details updated." : "Candidate added.");
