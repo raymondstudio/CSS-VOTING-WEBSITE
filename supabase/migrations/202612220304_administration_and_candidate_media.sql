@@ -142,6 +142,25 @@ begin
       updated_at = now()
   where id = p_student_id;
 
+  if not p_eligible or p_account_status <> 'verified' then
+    update public.election_eligibility ee
+    set eligible = false,
+        configured_at = now(),
+        configured_by = auth.uid()
+    where ee.student_id = p_student_id
+      and ee.eligible
+      and exists (
+        select 1 from public.elections e
+        where e.id = ee.election_id
+          and e.status in ('upcoming', 'open', 'paused')
+      )
+      and not exists (
+        select 1 from public.voter_participation vp
+        where vp.election_id = ee.election_id
+          and vp.student_id = ee.student_id
+      );
+  end if;
+
   insert into public.audit_logs (admin_id, action, context)
   values (
     auth.uid(),

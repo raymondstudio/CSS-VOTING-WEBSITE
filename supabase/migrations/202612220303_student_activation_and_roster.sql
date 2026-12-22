@@ -49,7 +49,8 @@ begin
   if not public.is_admin() then
     raise exception 'Only administrators may provision student accounts';
   end if;
-  if p_code_hash is null or p_code_hash !~ '^[0-9a-f]{64}$'
+  if p_student_id is null or p_auth_user_id is null
+     or p_code_hash is null or p_code_hash !~ '^[0-9a-f]{64}$'
      or p_expires_at is null
      or p_expires_at <= now()
      or p_expires_at > now() + interval '48 hours' then
