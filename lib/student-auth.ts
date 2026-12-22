@@ -1,10 +1,7 @@
 import "server-only";
 
 import { createHash, randomBytes } from "node:crypto";
-
-export function normalizeMatriculationNumber(value: string) {
-  return value.trim().replace(/\s+/g, "").toUpperCase();
-}
+import { normalizeMatriculationNumber } from "@/lib/matriculation";
 
 export function createActivationCode() {
   return randomBytes(24).toString("base64url");

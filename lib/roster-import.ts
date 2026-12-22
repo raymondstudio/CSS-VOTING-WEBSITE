@@ -1,5 +1,5 @@
 import { parse } from "csv-parse/sync";
-import { normalizeMatriculationNumber } from "@/lib/student-auth";
+import { normalizeMatriculationNumber } from "@/lib/matriculation";
 
 export const MAX_ROSTER_BYTES = 5 * 1024 * 1024;
 export const MAX_ROSTER_ROWS = 10000;
