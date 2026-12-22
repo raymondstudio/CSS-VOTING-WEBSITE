@@ -24,7 +24,7 @@ export async function POST(
 
     const { data: student, error: studentError } = await context.supabase
       .from("authorized_students")
-      .select("id, auth_user_id")
+      .select("id, auth_user_id, eligible, account_status")
       .eq("id", id)
       .maybeSingle();
     if (studentError) {
@@ -32,6 +32,9 @@ export async function POST(
       return Response.json({ error: "Student account could not be provisioned." }, { status: 500 });
     }
     if (!student) return Response.json({ error: "Student record was not found." }, { status: 404 });
+    if (!student.eligible || student.account_status !== "verified") {
+      return Response.json({ error: "Only an eligible, verified student can be provisioned." }, { status: 409 });
+    }
     if (student.auth_user_id) {
       return Response.json({ error: "This student already has an Auth account. Use the trusted account-recovery process." }, { status: 409 });
     }

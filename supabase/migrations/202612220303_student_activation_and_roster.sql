@@ -65,6 +65,9 @@ begin
   if v_student.id is null then
     raise exception 'Authorized student not found';
   end if;
+  if not v_student.eligible or v_student.account_status <> 'verified' then
+    raise exception 'Student is not eligible for account provisioning';
+  end if;
   if v_student.auth_user_id is not null then
     raise exception 'Student account is already provisioned';
   end if;

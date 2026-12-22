@@ -855,10 +855,12 @@ revoke all on public.authorized_students from public, anon, authenticated;
 revoke all on public.elections from public, anon, authenticated;
 revoke all on public.audit_logs from public, anon, authenticated;
 revoke all on public.election_state_history from public, anon, authenticated;
+revoke all on public.positions, public.candidates, public.announcements from public, anon, authenticated;
 
 grant select on public.authorized_students to authenticated;
 grant select on public.elections to anon, authenticated;
-grant select on public.positions, public.candidates, public.announcements to anon, authenticated;
+grant select on public.positions, public.candidates, public.announcements to anon;
+grant select, insert, update on public.positions, public.candidates, public.announcements to authenticated;
 grant select on public.draft_ballots to authenticated;
 grant select, insert, update, delete on public.draft_selections to authenticated;
 grant select on public.audit_logs, public.election_state_history to authenticated;
