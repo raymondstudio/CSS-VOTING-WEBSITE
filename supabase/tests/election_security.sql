@@ -13,12 +13,12 @@ values
   ('10000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'admin@test.invalid', '', now(), now());
 
 insert into public.authorized_students
-  (id, auth_user_id, matriculation_number, student_id, full_name, institutional_email, eligible, account_status)
+  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required)
 values
-  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'S-002', 'Ineligible Student', 'ineligible@test.invalid', false, 'verified'),
-  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'S-003', 'Eligible Student', 'eligible@test.invalid', true, 'verified'),
-  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'S-004', 'Incomplete Student', 'incomplete@test.invalid', true, 'verified'),
-  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'S-006', 'Suspended Student', 'suspended@test.invalid', true, 'suspended');
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'Ineligible Student', false, 'verified', false),
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'Eligible Student', true, 'verified', false),
+  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'Incomplete Student', true, 'verified', false),
+  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false);
 
 insert into public.admin_roles (user_id, role)
 values ('10000000-0000-0000-0000-000000000005', 'admin');

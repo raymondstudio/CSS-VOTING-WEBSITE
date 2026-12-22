@@ -13,10 +13,10 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q <<SQL
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('$student_user_id', 'authenticated', 'authenticated', '$student_user_id@test.invalid', '', now(), now());
 insert into public.authorized_students
-  (auth_user_id, matriculation_number, student_id, full_name, institutional_email, eligible, account_status)
+  (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required)
 values
-  ('$student_user_id', '$student_user_id', '$student_id', 'Concurrent Finalization Student',
-   '$student_user_id@test.invalid', true, 'verified');
+  ('$student_id', '$student_user_id', upper('$student_user_id'), 'Concurrent Finalization Student',
+   true, 'verified', false);
 insert into public.elections (id, title, status, starts_at, ends_at)
 values ('$election_id', 'Concurrent finalization test', 'open', now() - interval '1 minute', now() + interval '10 minutes');
 insert into public.election_eligibility (election_id, student_id)
