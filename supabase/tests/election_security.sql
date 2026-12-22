@@ -63,7 +63,8 @@ values
   ('50000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Disqualified Candidate', true, true),
   ('50000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000005', 'Published Candidate', true, false),
   ('50000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', 'Paused Candidate', true, false),
-  ('50000000-0000-0000-0000-000000000008', '30000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000007', 'Closed Candidate', true, false);
+  ('50000000-0000-0000-0000-000000000008', '30000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000007', 'Closed Candidate', true, false),
+  ('50000000-0000-0000-0000-000000000009', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Inactive Candidate', false, false);
 
 select public.transition_election('30000000-0000-0000-0000-000000000001', 'open');
 select public.transition_election('30000000-0000-0000-0000-000000000002', 'open');
@@ -218,6 +219,30 @@ select throws_ok(
     'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
     :'incomplete_ballot',
     '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000003'
+  ),
+  'P0001',
+  'Candidate is inactive, disqualified, or belongs to another position',
+  'Reject a candidate assigned to a different position in the same election'
+);
+select throws_ok(
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'incomplete_ballot',
+    '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000009'
+  ),
+  'P0001',
+  'Candidate is inactive, disqualified, or belongs to another position',
+  'Reject an inactive candidate'
+);
+select throws_ok(
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'incomplete_ballot',
+    '30000000-0000-0000-0000-000000000001',
     '40000000-0000-0000-0000-000000000004',
     '50000000-0000-0000-0000-000000000001'
   ),
@@ -273,6 +298,20 @@ select is(
   0::bigint,
   'Do not expose unpublished results'
 );
+reset role;
+set local role anon;
+select is(
+  (select count(*)::bigint from public.get_published_results('30000000-0000-0000-0000-000000000005')),
+  1::bigint,
+  'Anonymous visitors can read results only after publication'
+);
+select is(
+  (select count(*)::bigint from public.get_published_results('30000000-0000-0000-0000-000000000004')),
+  0::bigint,
+  'Anonymous visitors cannot read results before publication'
+);
+reset role;
+set local role authenticated;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
 select throws_ok(
