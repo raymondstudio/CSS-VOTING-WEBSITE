@@ -47,53 +47,65 @@ export function AdminStudents({
     form.set("file", file);
     form.set("update_existing_names", String(updateNames));
 
-    const response = await fetch(path, { method: "POST", body: form });
-    const result = await response.json();
-    if (!response.ok) {
-      setError(result.error ?? "Roster request failed.");
-      if (result.errors) setPreview((current) => current ? { ...current, errors: result.errors } : null);
-      return;
-    }
+    try {
+      const response = await fetch(path, { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error ?? "Roster request failed.");
+        if (result.errors) setPreview((current) => current ? { ...current, errors: result.errors } : null);
+        return;
+      }
 
-    if (path.endsWith("/preview")) {
-      setPreview(result as RosterPreview);
-      return;
-    }
+      if (path.endsWith("/preview")) {
+        setPreview(result as RosterPreview);
+        return;
+      }
 
-    const counts = result.counts;
-    setMessage(
-      counts
-        ? `Import complete: ${counts.inserted} new, ${counts.updated} names updated, ${counts.unchanged} unchanged.`
-        : "Roster import completed.",
-    );
-    setFile(null);
-    setPreview(null);
-    router.refresh();
+      const counts = result.counts;
+      setMessage(
+        counts
+          ? `Import complete: ${counts.inserted} new, ${counts.updated} names updated, ${counts.unchanged} unchanged.`
+          : "Roster import completed.",
+      );
+      setFile(null);
+      setPreview(null);
+      router.refresh();
+    } catch {
+      setError("Roster service is unavailable. Try again.");
+    }
   }
 
   function changeAccess(student: Student, nextEligible: boolean, nextStatus: string) {
     setError("");
     startTransition(async () => {
-      const result = await updateStudentAccess(student.id, nextEligible, nextStatus);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await updateStudentAccess(student.id, nextEligible, nextStatus);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        router.refresh();
+      } catch {
+        setError("Student access could not be changed.");
       }
-      router.refresh();
     });
   }
 
   async function provision(studentId: string) {
     setError("");
     setMessage("");
-    const response = await fetch(`/api/admin/students/${studentId}/provision`, { method: "POST" });
-    const result = await response.json();
-    if (!response.ok) {
-      setError(result.error ?? "Account provisioning failed.");
-      return;
+    try {
+      const response = await fetch(`/api/admin/students/${studentId}/provision`, { method: "POST" });
+      const result = await response.json();
+      if (!response.ok) {
+        setError(result.error ?? "Account provisioning failed.");
+        return;
+      }
+      setProvisioned({ studentId, code: result.activationCode });
+      router.refresh();
+    } catch {
+      setError("Student account provisioning is unavailable.");
     }
-    setProvisioned({ studentId, code: result.activationCode });
-    router.refresh();
   }
 
   async function copyActivationCode() {

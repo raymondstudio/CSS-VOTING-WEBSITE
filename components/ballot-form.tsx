@@ -37,12 +37,16 @@ export function BallotForm({
   function choose(candidateId: string) {
     setError("");
     startTransition(async () => {
-      const result = await saveDraftSelection(electionId, ballotId, position.id, candidateId);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await saveDraftSelection(electionId, ballotId, position.id, candidateId);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        setSelections((current) => ({ ...current, [position.id]: candidateId }));
+      } catch {
+        setError("Unable to save this selection. Please try again.");
       }
-      setSelections((current) => ({ ...current, [position.id]: candidateId }));
     });
   }
 
@@ -50,13 +54,17 @@ export function BallotForm({
     if (!complete) return;
     setError("");
     startTransition(async () => {
-      const result = await finalizeBallot(electionId);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await finalizeBallot(electionId);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        router.replace("/portal?submitted=1");
+        router.refresh();
+      } catch {
+        setError("Ballot submission failed. Your saved draft has not been confirmed as submitted.");
       }
-      router.replace("/portal?submitted=1");
-      router.refresh();
     });
   }
 

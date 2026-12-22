@@ -13,12 +13,16 @@ export function StartBallotButton({ electionId }: { electionId: string }) {
   function handleStart() {
     setError("");
     startTransition(async () => {
-      const result = await startBallot(electionId);
-      if (result.error) {
-        setError(result.error);
-        return;
+      try {
+        const result = await startBallot(electionId);
+        if (result.error) {
+          setError(result.error);
+          return;
+        }
+        router.refresh();
+      } catch {
+        setError("Unable to start the ballot. Please try again.");
       }
-      router.refresh();
     });
   }
 
