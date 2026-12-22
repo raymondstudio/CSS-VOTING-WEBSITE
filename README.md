@@ -52,7 +52,7 @@ Without Supabase variables, public pages show an explicit setup/unavailable stat
    - `supabase/migrations/202612220303_student_activation_and_roster.sql`
    - `supabase/migrations/202612220304_administration_and_candidate_media.sql`
 6. Enable the Supabase Auth email/password provider. Admin-created student accounts use an internal synthetic Auth alias (`student-<student UUID>@login.invalid`); this is not a collected/contact email and is never returned by application pages. Activation is confirmed by the server, not by email.
-7. If no administrator exists, create a trusted bootstrap administrator Auth account through the Supabase Dashboard, then add its Auth UUID and `admin`/`super_admin` role to `admin_roles` through the trusted SQL editor. There is no public admin registration or role-grant flow.
+7. If no administrator exists, create a trusted bootstrap administrator Auth account through the Supabase Dashboard, copy its Auth UUID, and run `insert into public.admin_roles (user_id, role) values ('<AUTH_USER_UUID>'::uuid, 'admin');` in the trusted SQL editor. Sign in through **Administrator sign in**. There is no public admin registration or role-grant flow.
 8. Use **Administrator sign in** to import only the approved CSV fields (`full_name`, `matriculation_number`), preview it, and explicitly commit. Future students are added through this same workflow; Student IDs are not needed in the roster CSV. Student accounts are provisioned individually; their one-time activation codes are shown once and must be delivered privately.
 9. Configure and verify the election schedule, positions, candidates, and administrator roles before opening voting. Results remain hidden until an administrator closes and explicitly publishes them.
 
