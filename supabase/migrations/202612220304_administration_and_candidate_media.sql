@@ -207,13 +207,15 @@ begin
     if v_election_status is distinct from 'upcoming' then
       raise exception 'Positions are locked after voting opens';
     end if;
-    if tg_op = 'UPDATE' and old.election_id is distinct from new.election_id then
-      if not exists (
-        select 1 from public.elections
-        where id = old.election_id and status = 'upcoming'
-        for update
-      ) then
-        raise exception 'Positions cannot be moved after voting opens';
+    if tg_op = 'UPDATE' then
+      if old.election_id is distinct from new.election_id then
+        if not exists (
+          select 1 from public.elections
+          where id = old.election_id and status = 'upcoming'
+          for update
+        ) then
+          raise exception 'Positions cannot be moved after voting opens';
+        end if;
       end if;
     end if;
   elsif tg_table_name = 'candidates' then
@@ -227,30 +229,32 @@ begin
     if tg_op = 'DELETE' and v_election_status is distinct from 'upcoming' then
       raise exception 'Candidates cannot be deleted after voting opens';
     end if;
-    if tg_op = 'UPDATE' and v_election_status in ('closed', 'results_published') then
-      raise exception 'Candidates are locked after voting closes';
-    end if;
-    if tg_op = 'UPDATE' and old.election_id is distinct from new.election_id then
-      if not exists (
-        select 1 from public.elections
-        where id = old.election_id and status = 'upcoming'
-        for update
-      ) then
-        raise exception 'Candidates cannot be moved after voting opens';
+    if tg_op = 'UPDATE' then
+      if v_election_status in ('closed', 'results_published') then
+        raise exception 'Candidates are locked after voting closes';
       end if;
-    end if;
-    if tg_op = 'UPDATE' and v_election_status in ('open', 'paused') and (
-      new.id is distinct from old.id
-      or new.election_id is distinct from old.election_id
-      or new.position_id is distinct from old.position_id
-      or new.full_name is distinct from old.full_name
-      or new.portrait_url is distinct from old.portrait_url
-      or new.level is distinct from old.level
-      or new.biography is distinct from old.biography
-      or new.manifesto is distinct from old.manifesto
-      or new.active is distinct from old.active
-    ) then
-      raise exception 'Only candidate disqualification may change after voting opens';
+      if old.election_id is distinct from new.election_id then
+        if not exists (
+          select 1 from public.elections
+          where id = old.election_id and status = 'upcoming'
+          for update
+        ) then
+          raise exception 'Candidates cannot be moved after voting opens';
+        end if;
+      end if;
+      if v_election_status in ('open', 'paused') and (
+        new.id is distinct from old.id
+        or new.election_id is distinct from old.election_id
+        or new.position_id is distinct from old.position_id
+        or new.full_name is distinct from old.full_name
+        or new.portrait_url is distinct from old.portrait_url
+        or new.level is distinct from old.level
+        or new.biography is distinct from old.biography
+        or new.manifesto is distinct from old.manifesto
+        or new.active is distinct from old.active
+      ) then
+        raise exception 'Only candidate disqualification may change after voting opens';
+      end if;
     end if;
   end if;
 
