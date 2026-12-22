@@ -28,6 +28,12 @@ as $$
 declare
   v_election_id uuid;
 begin
+  if auth.uid() is null then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
   if not public.is_admin() then
     raise exception 'Only administrators may create elections';
   end if;
