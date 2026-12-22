@@ -1,0 +1,331 @@
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select extensions.no_plan();
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('10000000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'no-record@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000002', 'authenticated', 'authenticated', 'ineligible@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'eligible@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'incomplete@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'suspended@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'admin@test.invalid', '', now(), now());
+
+insert into public.authorized_students
+  (id, auth_user_id, matriculation_number, student_id, full_name, institutional_email, eligible, account_status)
+values
+  ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'S-002', 'Ineligible Student', 'ineligible@test.invalid', false, 'verified'),
+  ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'S-003', 'Eligible Student', 'eligible@test.invalid', true, 'verified'),
+  ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'S-004', 'Incomplete Student', 'incomplete@test.invalid', true, 'verified'),
+  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'S-006', 'Suspended Student', 'suspended@test.invalid', true, 'suspended');
+
+insert into public.admin_roles (user_id, role)
+values ('10000000-0000-0000-0000-000000000005', 'admin');
+
+insert into public.elections (id, title, status, starts_at, ends_at, resume_at, results_visible)
+values
+  ('30000000-0000-0000-0000-000000000001', 'Open election', 'open', now() - interval '1 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000002', 'Other election', 'open', now() - interval '1 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000003', 'Paused election', 'paused', now() - interval '1 hour', now() + interval '1 hour', now() - interval '1 minute', false),
+  ('30000000-0000-0000-0000-000000000004', 'Closed election', 'closed', now() - interval '2 hour', now() - interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000005', 'Published election', 'results_published', now() - interval '2 hour', now() - interval '1 hour', null, true);
+
+insert into public.election_eligibility (election_id, student_id)
+select e.id, s.id
+from public.elections e
+cross join public.authorized_students s
+where s.id in (
+  '20000000-0000-0000-0000-000000000003',
+  '20000000-0000-0000-0000-000000000004'
+);
+
+insert into public.positions (id, election_id, title, sort_order, active)
+values
+  ('40000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'President', 1, true),
+  ('40000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', 'Secretary', 2, true),
+  ('40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002', 'Other President', 1, true),
+  ('40000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000001', 'Inactive position', 3, false),
+  ('40000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'Published position', 1, true),
+  ('40000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000003', 'Paused position', 1, true);
+
+insert into public.candidates (id, election_id, position_id, full_name, active, disqualified)
+values
+  ('50000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Candidate One', true, false),
+  ('50000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Candidate Two', true, false),
+  ('50000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', 'Candidate Secretary', true, false),
+  ('50000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000003', 'Cross-election Candidate', true, false),
+  ('50000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Disqualified Candidate', true, true),
+  ('50000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000005', 'Published Candidate', true, false),
+  ('50000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', 'Paused Candidate', true, false);
+
+set local role authenticated;
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000001', true);
+select extensions.throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Authenticated user is not linked to an authorized student',
+  'Reject users without an authorized student record'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000002', true);
+select extensions.throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Student is not eligible to vote',
+  'Reject ineligible students'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000006', true);
+select extensions.throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Student is not eligible to vote',
+  'Reject a suspended account even if its eligibility flag is true'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001') as voter_ballot \gset
+select is(
+  public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001'),
+  :'voter_ballot'::uuid,
+  'Return the same unsubmitted draft for its student'
+);
+insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
+values
+  (:'voter_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001'),
+  (:'voter_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003');
+select lives_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'Finalize a complete valid ballot'
+);
+select throws_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Ballot has already been submitted',
+  'Reject a duplicate final submission'
+);
+select is(
+  (select count(*)::bigint from public.draft_ballots where election_id = '30000000-0000-0000-0000-000000000001'),
+  0::bigint,
+  'Successful finalization removes the identity-linked draft'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000004', true);
+select is(
+  (select count(*)::bigint from public.draft_ballots where id = :'voter_ballot'),
+  0::bigint,
+  'A student cannot read another student draft ballot'
+);
+select extensions.throws_ok(
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'voter_ballot',
+    '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000002'
+  ),
+  '42501',
+  'new row violates row-level security policy for table "draft_selections"',
+  'A student cannot change another student draft ballot'
+);
+select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001') as incomplete_ballot \gset
+insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
+values (:'incomplete_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002');
+select throws_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'A valid selection is required for every active position',
+  'Reject an incomplete ballot'
+);
+reset role;
+select is(
+  (select count(*)::bigint from public.voter_participation
+   where election_id = '30000000-0000-0000-0000-000000000001'
+     and student_id = '20000000-0000-0000-0000-000000000004'),
+  0::bigint,
+  'Failed finalization leaves no participation record'
+);
+set local role authenticated;
+select throws_ok(
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'incomplete_ballot',
+    '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000004'
+  ),
+  'P0001',
+  'Candidate is inactive, disqualified, or belongs to another position',
+  'Reject a cross-election candidate'
+);
+select throws_ok(
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'incomplete_ballot',
+    '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000001',
+    '50000000-0000-0000-0000-000000000005'
+  ),
+  'P0001',
+  'Candidate is inactive, disqualified, or belongs to another position',
+  'Reject a disqualified candidate'
+);
+select throws_ok(
+  $$insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
+    values (:'incomplete_ballot', '30000000-0000-0000-0000-000000000001',
+      '40000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Position is inactive or belongs to another election',
+  'Reject an inactive position'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000003')$$,
+  'P0001',
+  'Election is not accepting draft ballots',
+  'Do not create a ballot while voting is paused'
+);
+select throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000004')$$,
+  'P0001',
+  'Election is not accepting draft ballots',
+  'Do not create a ballot after voting is closed'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.anonymous_selections', 'select'),
+  'Authenticated users cannot query anonymous ballot choices directly'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.admin_roles', 'insert'),
+  'Authenticated users cannot grant themselves an administrator role'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.authorized_students', 'update'),
+  'Authenticated users cannot modify verified student identity or eligibility'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.elections', 'update'),
+  'Authenticated users cannot bypass audited election state transitions'
+);
+select ok(
+  not has_function_privilege('anon', 'public.finalize_ballot(uuid)', 'execute'),
+  'Anonymous users cannot execute ballot finalization'
+);
+select is(
+  (select count(*)::bigint from public.get_published_results('30000000-0000-0000-0000-000000000004')),
+  0::bigint,
+  'Do not expose unpublished results'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select throws_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000004', 'results_published')$$,
+  'P0001',
+  'Only administrators may change election state',
+  'Reject election administration by an ordinary student'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000003', 'open')$$,
+  'An administrator manually resumes a paused election'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000003') as paused_ballot \gset
+insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
+values (:'paused_ballot', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000007');
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000003', 'paused', now() + interval '10 minutes')$$,
+  'An administrator can pause an open election'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select throws_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000003')$$,
+  'P0001',
+  'Election is not accepting finalized ballots',
+  'Pause blocks finalization while preserving the draft'
+);
+select is(
+  (select count(*)::bigint from public.draft_selections where ballot_id = :'paused_ballot'),
+  1::bigint,
+  'Pausing voting preserves saved draft selections'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000003', 'open')$$,
+  'Only an administrator can resume voting'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select lives_ok(
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000003')$$,
+  'A saved draft can be submitted after manual resumption'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000004', 'results_published')$$,
+  'Allow an administrator to publish a closed election'
+);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000001', 'closed')$$,
+  'Allow an administrator to close voting'
+);
+select lives_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000001', 'results_published')$$,
+  'Allow publication only after closing the election'
+);
+select is(
+  (select count(*)::bigint from public.get_published_results('30000000-0000-0000-0000-000000000005')),
+  1::bigint,
+  'Published results include all candidate rows'
+);
+select is(
+  (select max(vote_percentage) from public.get_published_results('30000000-0000-0000-0000-000000000005')),
+  0::numeric,
+  'Zero-vote candidates safely report zero percent'
+);
+select is(
+  (select max(vote_count) from public.get_published_results('30000000-0000-0000-0000-000000000001')),
+  1::bigint,
+  'Candidate vote counts use finalized ballot selections'
+);
+select is(
+  (select max(total_position_votes) from public.get_published_results('30000000-0000-0000-0000-000000000001')),
+  1::bigint,
+  'Position totals count finalized ballots'
+);
+select is(
+  (select max(vote_percentage) from public.get_published_results('30000000-0000-0000-0000-000000000001')),
+  100::numeric,
+  'Candidate percentage uses total votes for that position'
+);
+select is(
+  (select finalized_ballots from public.get_published_turnout('30000000-0000-0000-0000-000000000001')),
+  1::bigint,
+  'Turnout counts finalized ballots without exposing selections'
+);
+select lives_ok(
+  $$select public.set_results_visibility('30000000-0000-0000-0000-000000000001', false)$$,
+  'An administrator can hide published results'
+);
+select is(
+  (select count(*)::bigint from public.get_published_results('30000000-0000-0000-0000-000000000001')),
+  0::bigint,
+  'Hidden results are not returned by the publication function'
+);
+select lives_ok(
+  $$select public.set_results_visibility('30000000-0000-0000-0000-000000000001', true)$$,
+  'An administrator can restore published result visibility'
+);
+select throws_ok(
+  $$select public.transition_election('30000000-0000-0000-0000-000000000004', 'open')$$,
+  'P0001',
+  'Invalid election state transition: results_published -> open',
+  'Reject invalid election state transitions'
+);
+
+select * from extensions.finish();
+rollback;
