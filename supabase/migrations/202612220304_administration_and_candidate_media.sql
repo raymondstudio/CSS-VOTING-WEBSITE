@@ -310,4 +310,9 @@ to authenticated
 using (bucket_id = 'candidate-portraits' and public.is_admin())
 with check (bucket_id = 'candidate-portraits' and public.is_admin());
 
+create policy "Admins delete candidate portraits"
+on storage.objects for delete
+to authenticated
+using (bucket_id = 'candidate-portraits' and public.is_admin());
+
 commit;
