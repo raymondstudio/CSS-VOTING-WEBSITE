@@ -390,8 +390,18 @@ on public.positions for select
 to anon, authenticated
 using (active = true);
 
-create policy "Admins manage positions"
-on public.positions for all
+create policy "Admins read all positions"
+on public.positions for select
+to authenticated
+using (public.is_admin());
+
+create policy "Admins insert positions"
+on public.positions for insert
+to authenticated
+with check (public.is_admin());
+
+create policy "Admins update positions"
+on public.positions for update
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());
@@ -401,8 +411,18 @@ on public.candidates for select
 to anon, authenticated
 using (active = true and disqualified = false);
 
-create policy "Admins manage candidates"
-on public.candidates for all
+create policy "Admins read all candidates"
+on public.candidates for select
+to authenticated
+using (public.is_admin());
+
+create policy "Admins insert candidates"
+on public.candidates for insert
+to authenticated
+with check (public.is_admin());
+
+create policy "Admins update candidates"
+on public.candidates for update
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());
@@ -441,8 +461,18 @@ on public.announcements for select
 to anon, authenticated
 using (visible = true and published_at is not null and (expires_at is null or expires_at > now()));
 
-create policy "Admins manage announcements"
-on public.announcements for all
+create policy "Admins read all announcements"
+on public.announcements for select
+to authenticated
+using (public.is_admin());
+
+create policy "Admins insert announcements"
+on public.announcements for insert
+to authenticated
+with check (public.is_admin());
+
+create policy "Admins update announcements"
+on public.announcements for update
 to authenticated
 using (public.is_admin())
 with check (public.is_admin());
