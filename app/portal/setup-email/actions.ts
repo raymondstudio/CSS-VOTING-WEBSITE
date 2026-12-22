@@ -47,7 +47,7 @@ export async function requestStudentEmailVerification(email: string) {
       email: recoveryEmail,
     });
     if (error) {
-      console.error("Student email verification resend failed.", error.message);
+      console.error("Student email verification resend failed.", error.status);
       return { error: "A verification code could not be sent. Check the email and try again." };
     }
     return { sentTo: recoveryEmail };
@@ -57,7 +57,7 @@ export async function requestStudentEmailVerification(email: string) {
     email: recoveryEmail,
   });
   if (error) {
-    console.error("Student recovery email update failed.", error.message);
+    console.error("Student recovery email update failed.", error.status);
     return { error: "A verification code could not be sent. Check the email and try again." };
   }
 

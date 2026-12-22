@@ -54,12 +54,12 @@ export async function requestStudentPasswordReset(matriculationNumber: string) {
       redirectTo,
     });
     if (resetError) {
-      console.error("Student password reset email could not be sent.", resetError.message);
+      console.error("Student password reset email could not be sent.", resetError.status);
     }
   } catch (error) {
     console.error(
       "Student password recovery service failed.",
-      error instanceof Error ? error.message : "Unknown server error",
+      error instanceof Error ? error.name : "Unknown server error",
     );
   }
 
