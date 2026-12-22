@@ -174,7 +174,10 @@ export default async function Home() {
       <footer className="bg-navy text-white">
         <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
           <DepartmentBrand inverse />
-          <p className="text-xs text-white/45">Official departmental election platform</p>
+          <div className="flex items-center gap-6">
+            <p className="text-xs text-white/45">Official departmental election platform</p>
+            <Link href="/admin-login" className="text-xs text-white/45 hover:text-white">Administrator sign in</Link>
+          </div>
         </div>
       </footer>
     </main>
