@@ -20,7 +20,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const result = await signInStudent(matriculationNumber, password);
-      if (result.error) {
+      if ("error" in result) {
         setError(result.error);
       } else {
         router.push(result.destination);

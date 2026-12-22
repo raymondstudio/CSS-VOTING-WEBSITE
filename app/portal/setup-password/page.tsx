@@ -18,7 +18,7 @@ export default function SetupPasswordPage() {
     setLoading(true);
     try {
       const result = await setStudentPassword(password, confirmation);
-      if (result.error) {
+      if ("error" in result) {
         setError(result.error);
         return;
       }

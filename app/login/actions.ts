@@ -6,14 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import {
   authAliasForStudent,
   hashActivationCode,
-  normalizeMatriculationNumber,
 } from "@/lib/student-auth";
+import { normalizeMatriculationNumber } from "@/lib/matriculation";
 
 const genericSignInError = "The matriculation number or password is incorrect, or the account is not active.";
 
 export async function signInStudent(matriculationNumber: string, password: string) {
   const matriculation = normalizeMatriculationNumber(matriculationNumber);
-  if (!matriculation || !password || password.length > 256) {
+  if (!matriculation || matriculation.length > 64 || !password || password.length > 256) {
     return { error: genericSignInError };
   }
 

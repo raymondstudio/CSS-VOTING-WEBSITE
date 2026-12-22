@@ -20,7 +20,7 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       const result = await signInAdmin(email, password);
-      if (result.error) {
+      if ("error" in result) {
         setError(result.error);
       } else {
         router.replace(result.destination);

@@ -56,7 +56,7 @@ export default async function BallotPage() {
     );
   }
 
-  if (overview.election.status !== "open" || Date.now() < new Date(overview.election.starts_at).getTime() || Date.now() >= new Date(overview.election.ends_at).getTime()) {
+  if (overview.election.status !== "open") {
     return (
       <main className="px-5 py-10 sm:px-8 lg:px-10">
         <h1 className="text-3xl font-semibold text-navy">My ballot</h1>

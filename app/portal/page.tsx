@@ -63,9 +63,7 @@ export default async function PortalPage({
     election &&
     eligible &&
     !submitted &&
-    election.status === "open" &&
-    Date.now() >= new Date(election.starts_at).getTime() &&
-    Date.now() < new Date(election.ends_at).getTime(),
+    election.status === "open",
   );
 
   return (
