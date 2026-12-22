@@ -350,6 +350,19 @@ select throws_ok(
   'Invalid election state transition: results_published -> open',
   'Reject invalid election state transitions'
 );
+select is(
+  (select turnout_percentage from public.get_admin_election_stats('30000000-0000-0000-0000-000000000001')),
+  50.00::numeric,
+  'Administrator turnout uses finalized ballots over the election eligibility snapshot'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select extensions.throws_ok(
+  $$select * from public.get_admin_election_stats('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Only administrators may view election operations',
+  'Ordinary students cannot access administrator turnout reports'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
 
 select lives_ok(
   $$select * from public.import_authorized_students(
@@ -408,6 +421,12 @@ select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000007
 select lives_ok(
   $$select public.redeem_student_activation_code(repeat('b', 64))$$,
   'A linked student can redeem their valid activation code once'
+);
+select extensions.throws_ok(
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  'P0001',
+  'Student account setup is incomplete',
+  'A student cannot vote before replacing the one-time password'
 );
 select extensions.throws_ok(
   $$select public.redeem_student_activation_code(repeat('b', 64))$$,
