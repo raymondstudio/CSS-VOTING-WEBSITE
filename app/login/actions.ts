@@ -63,7 +63,7 @@ export async function signInStudent(matriculationNumber: string, password: strin
           secure: process.env.NODE_ENV === "production",
           sameSite: "lax",
           path: "/",
-          maxAge: 15 * 60,
+          maxAge: 24 * 60 * 60,
         },
       );
     } else {

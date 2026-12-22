@@ -27,11 +27,13 @@ export default async function PortalLayout({ children }: { children: React.React
             ))}
           </nav>
         </div>
-        <form action={signOutStudent} className="hidden md:block">
-          <button type="submit" className="flex h-11 items-center gap-3 px-3 text-sm text-white/50">
-            <LogOut className="size-4" /> Sign out
-          </button>
-        </form>
+        {!context.student.password_setup_required && (
+          <form action={signOutStudent} className="hidden md:block">
+            <button type="submit" className="flex h-11 items-center gap-3 px-3 text-sm text-white/50">
+              <LogOut className="size-4" /> Sign out
+            </button>
+          </form>
+        )}
       </aside>
       <div className="min-w-0">
         <header className="flex h-20 items-center justify-between border-b border-navy/10 bg-white px-5 sm:px-8">
