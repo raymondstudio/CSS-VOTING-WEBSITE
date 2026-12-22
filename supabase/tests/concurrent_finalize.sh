@@ -4,6 +4,7 @@ set -euo pipefail
 : "${DATABASE_URL:?Set DATABASE_URL to a disposable migrated Supabase/PostgreSQL test database}"
 
 student_user_id="$(python -c 'import uuid; print(uuid.uuid4())')"
+admin_user_id="$(python -c 'import uuid; print(uuid.uuid4())')"
 student_id="$(python -c 'import uuid; print(uuid.uuid4())')"
 election_id="$(python -c 'import uuid; print(uuid.uuid4())')"
 position_id="$(python -c 'import uuid; print(uuid.uuid4())')"
@@ -11,21 +12,26 @@ candidate_id="$(python -c 'import uuid; print(uuid.uuid4())')"
 
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q <<SQL
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
-values ('$student_user_id', 'authenticated', 'authenticated', '$student_user_id@test.invalid', '', now(), now());
+values
+  ('$student_user_id', 'authenticated', 'authenticated', '$student_user_id@test.invalid', '', now(), now()),
+  ('$admin_user_id', 'authenticated', 'authenticated', '$admin_user_id@test.invalid', '', now(), now());
+insert into public.admin_roles (user_id, role) values ('$admin_user_id', 'admin');
 insert into public.authorized_students
   (id, auth_user_id, matriculation_number, full_name, eligible, account_status, password_setup_required)
 values
   ('$student_id', '$student_user_id', upper('$student_user_id'), 'Concurrent Finalization Student',
    true, 'verified', false);
 insert into public.elections (id, title, status, starts_at, ends_at)
-values ('$election_id', 'Concurrent finalization test', 'open', now() - interval '1 minute', now() + interval '10 minutes');
+values ('$election_id', 'Concurrent finalization test', 'upcoming', now() - interval '1 minute', now() + interval '10 minutes');
 insert into public.election_eligibility (election_id, student_id)
 select '$election_id', id from public.authorized_students where auth_user_id = '$student_user_id';
+select set_config('request.jwt.claim.sub', '$admin_user_id', false);
 insert into public.positions (id, election_id, title, sort_order)
 values ('$position_id', '$election_id', 'Concurrent test position', 1);
 insert into public.candidates (election_id, position_id, full_name)
 values ('$election_id', '$position_id', 'Concurrent test candidate')
 returning id;
+select public.transition_election('$election_id', 'open');
 SQL
 
 candidate_id="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atq -c \

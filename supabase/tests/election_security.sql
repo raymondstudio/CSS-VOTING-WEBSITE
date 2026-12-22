@@ -25,13 +25,15 @@ values
 insert into public.admin_roles (user_id, role)
 values ('10000000-0000-0000-0000-000000000005', 'admin');
 
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+
 insert into public.elections (id, title, status, starts_at, ends_at, resume_at, results_visible)
 values
-  ('30000000-0000-0000-0000-000000000001', 'Open election', 'open', now() - interval '1 hour', now() + interval '1 hour', null, false),
-  ('30000000-0000-0000-0000-000000000002', 'Other election', 'open', now() - interval '1 hour', now() + interval '1 hour', null, false),
-  ('30000000-0000-0000-0000-000000000003', 'Paused election', 'paused', now() - interval '1 hour', now() + interval '1 hour', now() - interval '1 minute', false),
-  ('30000000-0000-0000-0000-000000000004', 'Closed election', 'closed', now() - interval '2 hour', now() - interval '1 hour', null, false),
-  ('30000000-0000-0000-0000-000000000005', 'Published election', 'results_published', now() - interval '2 hour', now() - interval '1 hour', null, true);
+  ('30000000-0000-0000-0000-000000000001', 'Open election', 'upcoming', now() - interval '1 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000002', 'Other election', 'upcoming', now() - interval '1 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000003', 'Paused election', 'upcoming', now() - interval '1 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000004', 'Closed election', 'upcoming', now() - interval '2 hour', now() + interval '1 hour', null, false),
+  ('30000000-0000-0000-0000-000000000005', 'Published election', 'upcoming', now() - interval '2 hour', now() + interval '1 hour', null, false);
 
 insert into public.election_eligibility (election_id, student_id)
 select e.id, s.id
@@ -49,7 +51,8 @@ values
   ('40000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002', 'Other President', 1, true),
   ('40000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000001', 'Inactive position', 3, false),
   ('40000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'Published position', 1, true),
-  ('40000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000003', 'Paused position', 1, true);
+  ('40000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000003', 'Paused position', 1, true),
+  ('40000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000004', 'Closed position', 1, true);
 
 insert into public.candidates (id, election_id, position_id, full_name, active, disqualified)
 values
@@ -59,7 +62,21 @@ values
   ('50000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000003', 'Cross-election Candidate', true, false),
   ('50000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Disqualified Candidate', true, true),
   ('50000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000005', 'Published Candidate', true, false),
-  ('50000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', 'Paused Candidate', true, false);
+  ('50000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', 'Paused Candidate', true, false),
+  ('50000000-0000-0000-0000-000000000008', '30000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000007', 'Closed Candidate', true, false);
+
+select public.transition_election('30000000-0000-0000-0000-000000000001', 'open');
+select public.transition_election('30000000-0000-0000-0000-000000000002', 'open');
+select public.transition_election('30000000-0000-0000-0000-000000000003', 'open');
+select public.transition_election('30000000-0000-0000-0000-000000000003', 'paused', now() + interval '10 minutes');
+update public.elections
+set resume_at = now() - interval '1 minute'
+where id = '30000000-0000-0000-0000-000000000003';
+select public.transition_election('30000000-0000-0000-0000-000000000004', 'open');
+select public.transition_election('30000000-0000-0000-0000-000000000004', 'closed');
+select public.transition_election('30000000-0000-0000-0000-000000000005', 'open');
+select public.transition_election('30000000-0000-0000-0000-000000000005', 'closed');
+select public.transition_election('30000000-0000-0000-0000-000000000005', 'results_published');
 
 set local role authenticated;
 
@@ -276,6 +293,12 @@ select throws_ok(
   'Only administrators may change student access',
   'Reject student access changes by an ordinary student'
 );
+select throws_ok(
+  $$select public.create_election('Unauthorized election', now() + interval '1 day', now() + interval '2 days')$$,
+  'P0001',
+  'Only administrators may create elections',
+  'Reject election creation by an ordinary student'
+);
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
 select lives_ok(
@@ -377,7 +400,7 @@ select throws_ok(
 );
 select is(
   (select turnout_percentage from public.get_admin_election_stats('30000000-0000-0000-0000-000000000001')),
-  50.00::numeric,
+  33.33::numeric,
   'Administrator turnout uses finalized ballots over the election eligibility snapshot'
 );
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
@@ -388,6 +411,11 @@ select extensions.throws_ok(
   'Ordinary students cannot access administrator turnout reports'
 );
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
+
+select lives_ok(
+  $$select public.create_election('Administrator-created election', now() + interval '1 day', now() + interval '2 days')$$,
+  'An administrator can create a configured election'
+);
 
 select lives_ok(
   $$select * from public.import_authorized_students(
