@@ -10,6 +10,7 @@ values
   ('10000000-0000-0000-0000-000000000003', 'authenticated', 'authenticated', 'eligible@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000004', 'authenticated', 'authenticated', 'incomplete@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000006', 'authenticated', 'authenticated', 'suspended@test.invalid', '', now(), now()),
+  ('10000000-0000-0000-0000-000000000007', 'authenticated', 'authenticated', 'activation@test.invalid', '', now(), now()),
   ('10000000-0000-0000-0000-000000000005', 'authenticated', 'authenticated', 'admin@test.invalid', '', now(), now());
 
 insert into public.authorized_students
@@ -18,7 +19,8 @@ values
   ('20000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000002', 'TEST/002', 'Ineligible Student', false, 'verified', false),
   ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'Eligible Student', true, 'verified', false),
   ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'Incomplete Student', true, 'verified', false),
-  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false);
+  ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false),
+  ('20000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000007', 'TEST/007', 'Activation Student', true, 'verified', true);
 
 insert into public.admin_roles (user_id, role)
 values ('10000000-0000-0000-0000-000000000005', 'admin');
@@ -86,7 +88,29 @@ select extensions.throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select extensions.throws_ok(
+  $$select * from public.import_authorized_students('[{"full_name":"Unauthorized","matriculation_number":"TEST/999"}]'::jsonb, false)$$,
+  'P0001',
+  'Only administrators may import student records',
+  'Ordinary students cannot import authorized records'
+);
+select extensions.throws_ok(
+  $$select public.provision_student_auth(
+    '20000000-0000-0000-0000-000000000007',
+    '10000000-0000-0000-0000-000000000007',
+    repeat('a', 64),
+    now() + interval '1 day'
+  )$$,
+  'P0001',
+  'Only administrators may provision student accounts',
+  'Ordinary students cannot provision accounts'
+);
 select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001') as voter_ballot \gset
+select is(
+  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000001')),
+  true,
+  'Students can query only their own eligibility and submission state'
+);
 select is(
   public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001'),
   :'voter_ballot'::uuid,
@@ -325,6 +349,81 @@ select throws_ok(
   'P0001',
   'Invalid election state transition: results_published -> open',
   'Reject invalid election state transitions'
+);
+
+select lives_ok(
+  $$select * from public.import_authorized_students(
+    '[{"full_name":"Imported Student","matriculation_number":"NEW/001"},
+      {"full_name":"Eligible Student Changed","matriculation_number":"TEST/003"}]'::jsonb,
+    false
+  )$$,
+  'Administrators can import a validated roster in one transaction'
+);
+select is(
+  (select full_name from public.authorized_students where matriculation_number = 'TEST/003'),
+  'Eligible Student',
+  'Roster import preserves existing names unless updates are explicitly enabled'
+);
+select lives_ok(
+  $$select * from public.import_authorized_students(
+    '[{"full_name":"Eligible Student Updated","matriculation_number":"TEST/003"}]'::jsonb,
+    true
+  )$$,
+  'Administrators may explicitly update existing roster names'
+);
+select is(
+  (select full_name from public.authorized_students where matriculation_number = 'TEST/003'),
+  'Eligible Student Updated',
+  'Explicit roster name updates are applied'
+);
+select extensions.throws_ok(
+  $$select * from public.import_authorized_students(
+    '[{"full_name":"First","matriculation_number":"DUP 001"},
+      {"full_name":"Second","matriculation_number":"DUP001"}]'::jsonb,
+    false
+  )$$,
+  'P0001',
+  'Student roster contains duplicate matriculation numbers',
+  'Reject a roster with duplicate normalized identity values'
+);
+select is(
+  (select count(*)::bigint from public.authorized_students where matriculation_number like 'DUP%'),
+  0::bigint,
+  'A rejected roster import makes no partial student changes'
+);
+select lives_ok(
+  $$select public.provision_student_auth(
+    '20000000-0000-0000-0000-000000000007',
+    '10000000-0000-0000-0000-000000000007',
+    repeat('b', 64),
+    now() + interval '1 day'
+  )$$,
+  'An administrator can issue a hashed activation code'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.student_activation_codes', 'select'),
+  'Students cannot read activation code hashes'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000007', true);
+select lives_ok(
+  $$select public.redeem_student_activation_code(repeat('b', 64))$$,
+  'A linked student can redeem their valid activation code once'
+);
+select extensions.throws_ok(
+  $$select public.redeem_student_activation_code(repeat('b', 64))$$,
+  'P0001',
+  'Activation code is invalid, expired, or already used',
+  'An activation code cannot be redeemed twice'
+);
+select lives_ok(
+  $$select public.complete_student_password_setup()$$,
+  'A student with a redeemed code can complete password setup'
+);
+reset role;
+select is(
+  (select password_setup_required from public.authorized_students where id = '20000000-0000-0000-0000-000000000007'),
+  false,
+  'Completed activation clears the forced password-setup flag'
 );
 
 select * from extensions.finish();
