@@ -3,6 +3,9 @@ begin;
 do $migration_preflight$
 begin
   if to_regclass('public.authorized_students') is null
+    or to_regclass('auth.users') is null
+    or to_regclass('public.student_activation_codes') is null
+    or to_regclass('public.audit_logs') is null
     or to_regclass('public.elections') is null
     or to_regclass('public.positions') is null
     or to_regclass('public.candidates') is null
