@@ -1,8 +1,11 @@
 import Link from "next/link";
 import { BarChart3, Bell, ChevronLeft, Gavel, Megaphone, Users, Vote } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
+import { requireAdmin } from "@/lib/auth";
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
+export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+  await requireAdmin();
+
   return (
     <div className="min-h-screen bg-[#eef0f3] md:grid md:grid-cols-[250px_1fr]">
       <aside className="bg-navy px-5 py-5 text-white md:min-h-screen">

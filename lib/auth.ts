@@ -1,0 +1,43 @@
+import "server-only";
+
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+
+export async function getCurrentStudent() {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return null;
+
+  const { data: student, error } = await supabase
+    .from("authorized_students")
+    .select("id, full_name, matriculation_number, eligible, account_status, password_setup_required")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Unable to load the authenticated student record: ${error.message}`);
+  }
+  if (!student) return null;
+
+  return { supabase, user, student };
+}
+
+export async function requireStudent(options: { allowPasswordSetup?: boolean } = {}) {
+  const context = await getCurrentStudent();
+  if (!context) redirect("/login");
+  if (context.student.password_setup_required && !options.allowPasswordSetup) {
+    redirect("/portal/setup-password");
+  }
+  return context;
+}
+
+export async function requireAdmin() {
+  const context = await getCurrentStudent();
+  if (!context) redirect("/login");
+  if (context.student.password_setup_required) redirect("/portal/setup-password");
+
+  const { data: isAdmin, error } = await context.supabase.rpc("is_admin");
+  if (error) throw new Error(`Unable to verify administrator access: ${error.message}`);
+  if (!isAdmin) redirect("/portal");
+  return context;
+}

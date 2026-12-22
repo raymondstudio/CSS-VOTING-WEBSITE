@@ -1,5 +1,23 @@
 begin;
 
+do $migration_preflight$
+begin
+  if to_regclass('public.admin_roles') is null
+    or to_regclass('public.authorized_students') is null
+    or to_regclass('public.elections') is null
+    or to_regclass('public.positions') is null
+    or to_regclass('public.candidates') is null
+    or to_regclass('public.ballots') is null
+    or to_regclass('public.draft_selections') is null
+    or to_regclass('public.final_selections') is null
+    or to_regclass('public.audit_logs') is null
+    or to_regclass('public.election_state_history') is null
+  then
+    raise exception 'Election foundation tables are missing; inspect migration state and apply 202612220301 before 202612220302';
+  end if;
+end;
+$migration_preflight$;
+
 -- Preserve historical totals while severing voter identity from completed choices.
 alter table public.candidates
   add constraint candidates_election_position_id_key unique (election_id, position_id, id);
@@ -161,6 +179,7 @@ using (
     from public.draft_ballots b
     join public.authorized_students s on s.id = b.student_id
     where s.auth_user_id = auth.uid()
+      and not s.password_setup_required
   )
 )
 with check (
@@ -169,6 +188,7 @@ with check (
     from public.draft_ballots b
     join public.authorized_students s on s.id = b.student_id
     where s.auth_user_id = auth.uid()
+      and not s.password_setup_required
   )
 );
 
@@ -210,7 +230,8 @@ begin
   where id = v_ballot.student_id
   for share;
 
-  if v_student.id is null or not v_student.eligible or v_student.account_status <> 'verified' then
+  if v_student.id is null or not v_student.eligible or v_student.account_status <> 'verified'
+     or v_student.password_setup_required then
     raise exception 'Student is not eligible to maintain a draft ballot';
   end if;
 
@@ -283,6 +304,9 @@ begin
   if not v_student.eligible or v_student.account_status <> 'verified' then
     raise exception 'Student is not eligible to vote';
   end if;
+  if v_student.password_setup_required then
+    raise exception 'Student account setup is incomplete';
+  end if;
   if exists (
     select 1 from public.voter_participation
     where election_id = p_election_id and student_id = v_student.id
@@ -350,6 +374,9 @@ begin
   end if;
   if not v_student.eligible or v_student.account_status <> 'verified' then
     raise exception 'Student is not eligible to vote';
+  end if;
+  if v_student.password_setup_required then
+    raise exception 'Student account setup is incomplete';
   end if;
 
   select * into v_election
@@ -657,6 +684,34 @@ begin
 end;
 $$;
 
+create or replace function public.get_student_vote_status(p_election_id uuid)
+returns table (eligible boolean, submitted boolean)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+  select
+    coalesce(
+      s.eligible
+      and s.account_status = 'verified'
+      and not s.password_setup_required
+      and ee.eligible,
+      false
+    ),
+    exists (
+      select 1
+      from public.voter_participation vp
+      where vp.election_id = p_election_id
+        and vp.student_id = s.id
+    )
+  from public.authorized_students s
+  left join public.election_eligibility ee
+    on ee.student_id = s.id
+    and ee.election_id = p_election_id
+  where s.auth_user_id = auth.uid();
+$$;
+
 create or replace function public.get_published_results(p_election_id uuid)
 returns table (
   position_id uuid,
@@ -766,6 +821,9 @@ grant execute on function public.set_election_eligibility(uuid, uuid, boolean) t
 
 revoke all on function public.set_results_visibility(uuid, boolean) from public, anon;
 grant execute on function public.set_results_visibility(uuid, boolean) to authenticated;
+
+revoke all on function public.get_student_vote_status(uuid) from public, anon;
+grant execute on function public.get_student_vote_status(uuid) to authenticated;
 
 revoke all on function public.get_published_results(uuid) from public;
 grant execute on function public.get_published_results(uuid) to anon, authenticated;

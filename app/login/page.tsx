@@ -5,33 +5,27 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
-import { createBrowserClient } from "@supabase/ssr";
+import { signInStudent } from "./actions";
 
 export default function LoginPage() {
   const router = useRouter();
   const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
+  const [matriculationNumber, setMatriculationNumber] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
-
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (!configured) {
-      setError("Supabase is not configured yet. Add the environment variables to enable student authentication.");
-      return;
-    }
     setLoading(true);
     try {
-      const supabase = createBrowserClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      );
-      const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-      if (signInError) throw signInError;
-      router.push("/portal");
+      const result = await signInStudent(matriculationNumber, password);
+      if (result.error) {
+        setError(result.error);
+      } else {
+        router.push(result.destination);
+        router.refresh();
+      }
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in.");
     } finally {
@@ -60,19 +54,19 @@ export default function LoginPage() {
             <LockKeyhole className="size-5" />
           </div>
           <h1 className="mt-7 text-4xl font-semibold tracking-tight text-navy">Student sign in</h1>
-          <p className="mt-3 text-sm leading-6 text-navy/60">Sign in with the institutional account assigned to your authorized student record.</p>
+          <p className="mt-3 text-sm leading-6 text-navy/60">Use your matriculation number and the password assigned by an election administrator.</p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <label className="block">
-              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">Institutional email</span>
+              <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">Matriculation number</span>
               <input
                 required
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                type="text"
+                autoComplete="username"
+                value={matriculationNumber}
+                onChange={(event) => setMatriculationNumber(event.target.value)}
                 className="h-13 w-full border border-navy/15 bg-white px-4 text-sm text-navy outline-none transition focus:border-cobalt"
-                placeholder="name@futminna.edu.ng"
+                placeholder="Enter your matriculation number"
               />
             </label>
             <label className="block">

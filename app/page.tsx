@@ -2,9 +2,21 @@ import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronRight, LockKeyhole, UserRoundCheck } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
 import { Countdown } from "@/components/countdown";
-import { election, positions } from "@/lib/fixtures";
+import { getElectionOverview } from "@/lib/election-data";
 
-export default function Home() {
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "long",
+    timeStyle: "short",
+    timeZone: "Africa/Lagos",
+  }).format(new Date(value));
+}
+
+export default async function Home() {
+  const overview = await getElectionOverview();
+  const election = overview.state === "ready" ? overview.election : null;
+  const positions = overview.state === "ready" ? overview.positions : [];
+
   return (
     <main className="min-h-screen bg-ivory">
       <header className="bg-navy text-white">
@@ -27,7 +39,7 @@ export default function Home() {
           <div className="max-w-3xl">
             <div className="mb-8 flex items-center gap-3">
               <span className="h-px w-10 bg-brass" />
-              <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">Departmental Election 2026</span>
+              <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">{election?.title ?? "Departmental Election"}</span>
             </div>
             <h1 className="display-title max-w-4xl font-semibold">
               Your Vote.<br />
@@ -59,7 +71,7 @@ export default function Home() {
                   <span className="text-xs text-white/45">Election status</span>
                   <div className="mt-2 flex items-center gap-2 text-xl font-semibold">
                     <span className="size-2 rounded-full bg-brass" />
-                    {election.status}
+                    {election?.status.replaceAll("_", " ") ?? "Not configured"}
                   </div>
                 </div>
                 <div className="space-y-3">
@@ -83,21 +95,21 @@ export default function Home() {
             <div className="border-b border-navy/10 p-6 md:border-b-0 md:border-r md:border-navy/10 sm:p-8">
               <CalendarDays className="mb-5 size-5 text-cobalt" />
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Voting opens</p>
-              <p className="mt-2 font-semibold text-navy">28 December 2026</p>
+              <p className="mt-2 font-semibold text-navy">{election ? formatDate(election.starts_at) : "Not configured"}</p>
             </div>
             <div className="border-b border-navy/10 p-6 md:border-b-0 md:border-r md:border-navy/10 sm:p-8">
               <CalendarDays className="mb-5 size-5 text-cobalt" />
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Voting closes</p>
-              <p className="mt-2 font-semibold text-navy">4 January 2027</p>
+              <p className="mt-2 font-semibold text-navy">{election ? formatDate(election.ends_at) : "Not configured"}</p>
             </div>
             <div className="p-6 sm:p-8">
               <UserRoundCheck className="mb-5 size-5 text-cobalt" />
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Election status</p>
-              <p className="mt-2 font-semibold text-navy">{election.status}</p>
+              <p className="mt-2 font-semibold text-navy">{election?.status.replaceAll("_", " ") ?? "Not configured"}</p>
             </div>
           </div>
           <div className="flex min-h-36 items-center justify-center bg-navy px-3 text-white">
-            <Countdown target={election.endsAt} />
+            {election ? <Countdown target={election.ends_at} /> : <p className="text-sm text-white/60">Election schedule pending</p>}
           </div>
         </div>
       </section>
@@ -114,22 +126,26 @@ export default function Home() {
             </Link>
           </div>
           <div className="mt-10 grid gap-5 md:grid-cols-2">
-            {positions[0].candidates.map((candidate) => (
+            {(positions[0]?.candidates ?? []).map((candidate) => (
               <article key={candidate.id} className="grid grid-cols-[130px_1fr] border border-navy/10 bg-white sm:grid-cols-[180px_1fr]">
                 <div className="grid min-h-64 place-items-center bg-navy text-5xl font-semibold text-white/90">
-                  {candidate.initials}
+                  {candidate.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
                 </div>
                 <div className="flex flex-col p-6 sm:p-8">
-                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-cobalt">{candidate.position}</p>
-                  <h3 className="mt-3 text-2xl font-semibold text-navy">{candidate.name}</h3>
-                  <p className="mt-4 text-sm leading-6 text-navy/60">{candidate.biography}</p>
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-cobalt">{positions[0]?.title}</p>
+                  <h3 className="mt-3 text-2xl font-semibold text-navy">{candidate.full_name}</h3>
+                  <p className="mt-4 text-sm leading-6 text-navy/60">{candidate.biography ?? "Candidate profile information has not been published."}</p>
                   <Link href="/login" className="mt-auto pt-6 text-sm font-bold text-navy">View profile <ChevronRight className="inline size-4" /></Link>
                 </div>
               </article>
             ))}
           </div>
           <div className="mt-5 border border-navy/10 bg-ivory px-6 py-5 text-sm text-navy/60">
-            Live results are hidden until the election configuration allows public publication.
+            {overview.state === "ready"
+              ? "Live results are hidden until an administrator publishes them."
+              : overview.state === "unconfigured"
+                ? "Election information is unavailable until Supabase is configured."
+                : "Election information has not been published yet."}
           </div>
         </div>
       </section>
@@ -140,7 +156,7 @@ export default function Home() {
           <h2 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-navy sm:text-5xl">A clear process, from sign-in to confirmation.</h2>
           <div className="mt-12 grid gap-px bg-navy/10 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["01", "Sign in", "Use your authorized institutional student account."],
+              ["01", "Sign in", "Use your matriculation number and administrator-issued password."],
               ["02", "Choose", "Review candidates and save one selection per position."],
               ["03", "Review", "Check every choice and return to change it if needed."],
               ["04", "Submit", "Confirm your complete ballot. Saved choices are not official votes."],

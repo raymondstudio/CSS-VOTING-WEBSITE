@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { Bell, LayoutDashboard, Settings, Vote, BarChart3, LogOut } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
+import { getCurrentStudent } from "@/lib/auth";
+import { redirect } from "next/navigation";
+import { signOutStudent } from "./actions";
 
-export default function PortalLayout({ children }: { children: React.ReactNode }) {
+export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+  const context = await getCurrentStudent();
+  if (!context) redirect("/login");
+
   return (
     <div className="min-h-screen bg-ivory md:grid md:grid-cols-[240px_1fr]">
       <aside className="flex min-h-20 items-center bg-navy px-5 text-white md:min-h-screen md:flex-col md:items-stretch md:justify-between md:px-5 md:py-6">
@@ -21,9 +27,11 @@ export default function PortalLayout({ children }: { children: React.ReactNode }
             ))}
           </nav>
         </div>
-        <Link href="/login" className="hidden h-11 items-center gap-3 px-3 text-sm text-white/50 md:flex">
-          <LogOut className="size-4" /> Sign out
-        </Link>
+        <form action={signOutStudent} className="hidden md:block">
+          <button type="submit" className="flex h-11 items-center gap-3 px-3 text-sm text-white/50">
+            <LogOut className="size-4" /> Sign out
+          </button>
+        </form>
       </aside>
       <div className="min-w-0">
         <header className="flex h-20 items-center justify-between border-b border-navy/10 bg-white px-5 sm:px-8">

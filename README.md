@@ -13,7 +13,7 @@ This repository contains a Next.js implementation of the FUTMINNA Cyber Security
 - Administration layout and operational placeholders
 - Supabase schema, RLS, audit, election transition, and atomic ballot finalization SQL
 
-Development candidate, election, and student values are isolated in `lib/fixtures.ts`. They are explicitly UI fixtures and must not be presented as election data or official records.
+Development candidate, election, and student values in `lib/fixtures.ts` are fixtures and must not be presented as official election records. Production routes must use database records and show an explicit unavailable/setup state when the database has not been configured.
 
 ## Dependencies
 
@@ -41,16 +41,32 @@ Without Supabase variables, the application remains usable as a development inte
 1. Create a Supabase project.
 2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` to `.env.local`.
 3. Keep `SUPABASE_SERVICE_ROLE_KEY` server-only and never expose it to client code.
-4. Apply migrations in timestamp order, including:
+4. Before running any migration, use a direct PostgreSQL connection to inspect state:
+   ```bash
+   psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/preflight.sql
+   ```
+5. Apply migrations in timestamp order, including:
    - `supabase/migrations/202612220301_create_election_platform.sql`
    - `supabase/migrations/202612220302_harden_election_integrity.sql`
-5. Configure Supabase Auth for invitation or provisioning flows.
-6. Link each authenticated auth user to `authorized_students.auth_user_id` only through a server-side verified provisioning process.
-7. Create approved admin rows in `admin_roles`.
-8. Configure a private or public Supabase Storage bucket policy for candidate portraits according to your media requirements.
-9. Enable Supabase Realtime only after public result views and visibility policies are approved.
+6. Configure Supabase Auth for administrator-controlled student provisioning.
+7. Link Auth users to `authorized_students.auth_user_id` only through the server-side provisioning workflow.
+8. Create approved admin rows in `admin_roles` using the trusted SQL editor, not a public registration route.
+9. Configure approved candidate media storage and enable Realtime only after publication policies are verified.
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
+
+### Safe migration recovery
+
+The migration files are ordered by timestamp and the follow-up migration now checks that all foundation relations exist before changing any data. Do not run `202612220302_harden_election_integrity.sql` by itself, and do not use `db reset`, drop tables, or replay a migration merely because a previous attempt returned an error.
+
+Review the read-only preflight output first:
+
+- **Ledger has neither version and all foundation relations are absent:** apply 301, verify it committed, then apply 302.
+- **Ledger records 301:** do not edit or rerun 301 against that database. Compare its live table/constraint/function state to the migration and use a new forward-only repair migration if anything is missing.
+- **No ledger entry but any relations/rows exist:** treat as a partial/manual execution. Back up, inspect columns/constraints/RLS and row counts, then reconcile those objects; preserve all student, election, candidate, draft, and ballot rows.
+- **Ledger records 302 or later migration state:** do not replay either migration. Verify the resulting schema and use a new forward migration for corrections.
+
+`supabase/preflight.sql` prints only migration versions, relation presence/counts, selected function/type presence, and relevant RLS policies; it does not select personal student rows. The PostgREST API can report a relation as unavailable when it is absent or not exposed, so API 404 responses alone do not prove the migration ledger or all PostgreSQL objects are empty. A direct SQL preflight is required before DDL.
 
 ## Database behavior
 
