@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUserContext } from "@/lib/auth";
 import { ResetPasswordForm } from "./form";
 
+export const instant = false;
+
 export default async function ResetPasswordPage() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login?reset=invalid");
