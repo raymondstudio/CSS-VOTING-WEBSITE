@@ -459,7 +459,12 @@ with check (
 create policy "Public read published announcements"
 on public.announcements for select
 to anon, authenticated
-using (visible = true and published_at is not null and (expires_at is null or expires_at > now()));
+using (
+  visible = true
+  and published_at is not null
+  and published_at <= now()
+  and (expires_at is null or expires_at > now())
+);
 
 create policy "Admins read all announcements"
 on public.announcements for select

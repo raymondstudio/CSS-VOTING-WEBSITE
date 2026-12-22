@@ -182,6 +182,15 @@ begin
     if v_election_status is distinct from 'upcoming' then
       raise exception 'Positions are locked after voting opens';
     end if;
+    if tg_op = 'UPDATE' and old.election_id is distinct from new.election_id then
+      if not exists (
+        select 1 from public.elections
+        where id = old.election_id and status = 'upcoming'
+        for update
+      ) then
+        raise exception 'Positions cannot be moved after voting opens';
+      end if;
+    end if;
   elsif tg_table_name = 'candidates' then
     select status into v_election_status
     from public.elections
@@ -195,6 +204,15 @@ begin
     end if;
     if tg_op = 'UPDATE' and v_election_status in ('closed', 'results_published') then
       raise exception 'Candidates are locked after voting closes';
+    end if;
+    if tg_op = 'UPDATE' and old.election_id is distinct from new.election_id then
+      if not exists (
+        select 1 from public.elections
+        where id = old.election_id and status = 'upcoming'
+        for update
+      ) then
+        raise exception 'Candidates cannot be moved after voting opens';
+      end if;
     end if;
     if tg_op = 'UPDATE' and v_election_status in ('open', 'paused') and (
       new.id is distinct from old.id
