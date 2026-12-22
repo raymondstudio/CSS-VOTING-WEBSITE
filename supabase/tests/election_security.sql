@@ -543,15 +543,21 @@ select is(
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', true);
 select is(
-  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000001')),
+  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000003')),
   false,
   'A student without a verified recovery email is not eligible to vote'
 );
 select extensions.throws_ok(
-  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001')$$,
+  $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000003')$$,
   'P0001',
   'Student account setup is incomplete',
   'A student cannot create a ballot before verifying a recovery email'
+);
+select extensions.throws_ok(
+  $$select public.complete_student_email_setup()$$,
+  'P0001',
+  'A verified personal email address is required',
+  'Do not mark an unconfirmed or synthetic email as verified'
 );
 reset role;
 
@@ -566,15 +572,14 @@ select lives_ok(
   'A confirmed non-placeholder Auth email completes email setup'
 );
 select is(
-  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000001')),
+  (select eligible from public.get_student_vote_status('30000000-0000-0000-0000-000000000003')),
   true,
   'A student becomes eligible after the database confirms email setup'
 );
-select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000001') as email_gate_ballot \gset
+select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000003') as email_gate_ballot \gset
 insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
 values
-  (:'email_gate_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001'),
-  (:'email_gate_ballot', '30000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003');
+  (:'email_gate_ballot', '30000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000007');
 reset role;
 update public.authorized_students
 set email_setup_required = true
@@ -582,15 +587,20 @@ where id = '20000000-0000-0000-0000-000000000008';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000008', true);
 select extensions.throws_ok(
-  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000001')$$,
+  $$select public.finalize_ballot('30000000-0000-0000-0000-000000000003')$$,
   'P0001',
   'Student account setup is incomplete',
   'Email setup gate prevents finalizing an existing draft'
 );
+select is(
+  (select count(*)::bigint from public.draft_selections where ballot_id = :'email_gate_ballot'),
+  0::bigint,
+  'Email setup RLS hides previously saved draft selections'
+);
 reset role;
 select is(
   (select count(*)::bigint from public.voter_participation
-   where election_id = '30000000-0000-0000-0000-000000000001'
+   where election_id = '30000000-0000-0000-0000-000000000003'
      and student_id = '20000000-0000-0000-0000-000000000008'),
   0::bigint,
   'Blocked finalization records no turnout or ballot'
