@@ -116,7 +116,8 @@ begin
   if not public.is_admin() then
     raise exception 'Only administrators may change student access';
   end if;
-  if p_eligible is null or p_account_status not in ('verified', 'suspended', 'disabled') then
+  if p_eligible is null or p_account_status is null
+     or p_account_status not in ('verified', 'suspended', 'disabled') then
     raise exception 'Student access state is invalid';
   end if;
 
@@ -149,6 +150,91 @@ begin
   );
 end;
 $$;
+
+create or replace function public.audit_admin_content_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_record_id uuid;
+  v_election_id uuid;
+  v_election_status public.election_status;
+begin
+  if not public.is_admin() then
+    raise exception 'Only administrators may change election content';
+  end if;
+
+  if tg_op = 'DELETE' then
+    v_record_id := old.id;
+    v_election_id := old.election_id;
+  else
+    v_record_id := new.id;
+    v_election_id := new.election_id;
+  end if;
+
+  if tg_table_name = 'positions' then
+    select status into v_election_status
+    from public.elections
+    where id = v_election_id
+    for update;
+    if v_election_status is distinct from 'upcoming' then
+      raise exception 'Positions are locked after voting opens';
+    end if;
+  elsif tg_table_name = 'candidates' then
+    select status into v_election_status
+    from public.elections
+    where id = v_election_id
+    for update;
+    if tg_op = 'INSERT' and v_election_status is distinct from 'upcoming' then
+      raise exception 'Candidates cannot be added after voting opens';
+    end if;
+    if tg_op = 'DELETE' and v_election_status is distinct from 'upcoming' then
+      raise exception 'Candidates cannot be deleted after voting opens';
+    end if;
+    if tg_op = 'UPDATE' and v_election_status in ('closed', 'results_published') then
+      raise exception 'Candidates are locked after voting closes';
+    end if;
+    if tg_op = 'UPDATE' and v_election_status in ('open', 'paused') and (
+      new.id is distinct from old.id
+      or new.election_id is distinct from old.election_id
+      or new.position_id is distinct from old.position_id
+      or new.full_name is distinct from old.full_name
+      or new.portrait_url is distinct from old.portrait_url
+      or new.level is distinct from old.level
+      or new.biography is distinct from old.biography
+      or new.manifesto is distinct from old.manifesto
+      or new.active is distinct from old.active
+    ) then
+      raise exception 'Only candidate disqualification may change after voting opens';
+    end if;
+  end if;
+
+  insert into public.audit_logs (admin_id, action, context)
+  values (
+    auth.uid(),
+    tg_table_name || '.' || lower(tg_op),
+    jsonb_build_object('record_id', v_record_id, 'election_id', v_election_id)
+  );
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger positions_audit_admin_change
+before insert or update or delete on public.positions
+for each row execute function public.audit_admin_content_change();
+
+create trigger candidates_audit_admin_change
+before insert or update or delete on public.candidates
+for each row execute function public.audit_admin_content_change();
+
+create trigger announcements_audit_admin_change
+before insert or update or delete on public.announcements
+for each row execute function public.audit_admin_content_change();
 
 create or replace function public.get_admin_election_stats(p_election_id uuid)
 returns table (
@@ -193,6 +279,8 @@ grant execute on function public.set_student_access(uuid, boolean, text) to auth
 revoke all on function public.get_admin_election_stats(uuid) from public, anon;
 grant execute on function public.get_admin_election_stats(uuid) to authenticated;
 
+revoke all on function public.audit_admin_content_change() from public, anon, authenticated;
+
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'candidate-portraits',
@@ -221,10 +309,5 @@ on storage.objects for update
 to authenticated
 using (bucket_id = 'candidate-portraits' and public.is_admin())
 with check (bucket_id = 'candidate-portraits' and public.is_admin());
-
-create policy "Admins delete candidate portraits"
-on storage.objects for delete
-to authenticated
-using (bucket_id = 'candidate-portraits' and public.is_admin());
 
 commit;

@@ -420,7 +420,14 @@ begin
 
   select count(*) into v_selection_count
   from public.draft_selections
-  where ballot_id = v_ballot_id and election_id = p_election_id;
+  where ballot_id = v_ballot_id
+    and election_id = p_election_id
+    and exists (
+      select 1 from public.positions p
+      where p.id = draft_selections.position_id
+        and p.election_id = p_election_id
+        and p.active
+    );
 
   if v_position_count = 0 or v_selection_count <> v_position_count then
     raise exception 'A valid selection is required for every active position';
@@ -464,7 +471,13 @@ begin
   select v_anonymous_ballot_id, p_election_id, ds.position_id, ds.candidate_id
   from public.draft_selections ds
   where ds.ballot_id = v_ballot_id
-    and ds.election_id = p_election_id;
+    and ds.election_id = p_election_id
+    and exists (
+      select 1 from public.positions p
+      where p.id = ds.position_id
+        and p.election_id = p_election_id
+        and p.active
+    );
 
   delete from public.draft_ballots where id = v_ballot_id;
 end;
