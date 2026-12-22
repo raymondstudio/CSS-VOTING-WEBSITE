@@ -85,6 +85,9 @@ export default function LoginPage() {
                   {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                 </button>
               </span>
+              <span className="mt-2 block text-xs leading-5 text-navy/50">
+                First sign-in: use the one-time activation code from your administrator. You’ll create a private password before entering the portal.
+              </span>
             </label>
             {error && <div role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</div>}
             <button disabled={loading} type="submit" className="flex h-13 w-full items-center justify-center gap-3 bg-cobalt text-sm font-bold text-white transition hover:bg-[#3557de] disabled:cursor-not-allowed disabled:opacity-60">

@@ -125,6 +125,9 @@ export function AdminStudents({
         <p className="mt-2 text-sm leading-6 text-navy/55">
           CSV headers must include <code>full_name</code> and <code>matriculation_number</code>. Uploads are limited to 5 MB and 10,000 rows. Preview validates the file; importing is a single database transaction.
         </p>
+        <p className="mt-2 text-xs leading-5 text-navy/45">
+          Do not include Student IDs in the roster. After import, issue each account a separate one-time activation code and deliver it privately.
+        </p>
         <div className="mt-5 flex flex-col gap-4 md:flex-row md:items-end">
           <label className="block flex-1">
             <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">UTF-8 CSV file</span>

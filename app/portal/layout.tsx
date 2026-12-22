@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, LayoutDashboard, Settings, Vote, BarChart3, LogOut } from "lucide-react";
+import { Bell, LayoutDashboard, Settings, Vote, BarChart3, LogOut, Shield } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
 import { getCurrentStudent } from "@/lib/auth";
 import { redirect } from "next/navigation";
@@ -10,6 +10,11 @@ export const instant = false;
 export default async function PortalLayout({ children }: { children: React.ReactNode }) {
   const context = await getCurrentStudent();
   if (!context) redirect("/login");
+
+  const { data: isAdmin, error: adminCheckError } = await context.supabase.rpc("is_admin");
+  if (adminCheckError) {
+    throw new Error(`Unable to verify administrator access: ${adminCheckError.message}`);
+  }
 
   return (
     <div className="min-h-screen bg-ivory md:grid md:grid-cols-[240px_1fr]">
@@ -22,6 +27,7 @@ export default async function PortalLayout({ children }: { children: React.React
               ["/portal/ballot", "My ballot", Vote],
               ["/results", "Results", BarChart3],
               ["/portal/settings", "Settings", Settings],
+              ...(isAdmin ? [["/admin", "Administration", Shield] as const] : []),
             ].map(([href, label, Icon]) => (
               <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 transition hover:bg-white/8 hover:text-white">
                 <Icon className="size-4" /> {String(label)}
