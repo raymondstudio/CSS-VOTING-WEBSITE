@@ -197,15 +197,20 @@ select throws_ok(
   'Reject a disqualified candidate'
 );
 select throws_ok(
-  $$insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id)
-    values (:'incomplete_ballot', '30000000-0000-0000-0000-000000000001',
-      '40000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000001')$$,
+  format(
+    'insert into public.draft_selections (ballot_id, election_id, position_id, candidate_id) values (%L, %L, %L, %L)',
+    :'incomplete_ballot',
+    '30000000-0000-0000-0000-000000000001',
+    '40000000-0000-0000-0000-000000000004',
+    '50000000-0000-0000-0000-000000000001'
+  ),
   'P0001',
   'Position is inactive or belongs to another election',
   'Reject an inactive position'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000003', true);
+select is(public.is_admin(), false, 'Ordinary students are not administrators');
 select throws_ok(
   $$select public.get_or_create_draft_ballot('30000000-0000-0000-0000-000000000003')$$,
   'P0001',
@@ -223,8 +228,16 @@ select ok(
   'Authenticated users cannot query anonymous ballot choices directly'
 );
 select ok(
+  not has_table_privilege('authenticated', 'public.voter_participation', 'select'),
+  'Authenticated users cannot query identity-linked turnout records directly'
+);
+select ok(
   not has_table_privilege('authenticated', 'public.admin_roles', 'insert'),
   'Authenticated users cannot grant themselves an administrator role'
+);
+select ok(
+  not has_table_privilege('authenticated', 'public.candidates', 'delete'),
+  'Authenticated users cannot delete candidate history'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.authorized_students', 'update'),
@@ -250,6 +263,18 @@ select throws_ok(
   'P0001',
   'Only administrators may change election state',
   'Reject election administration by an ordinary student'
+);
+select throws_ok(
+  $$select public.set_results_visibility('30000000-0000-0000-0000-000000000004', true)$$,
+  'P0001',
+  'Only administrators may change result visibility',
+  'Reject result publication changes by an ordinary student'
+);
+select throws_ok(
+  $$select public.set_student_access('20000000-0000-0000-0000-000000000003', false, 'suspended')$$,
+  'P0001',
+  'Only administrators may change student access',
+  'Reject student access changes by an ordinary student'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-0000-0000-000000000005', true);
