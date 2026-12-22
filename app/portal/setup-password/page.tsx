@@ -18,8 +18,8 @@ export default function SetupPasswordPage() {
     setLoading(true);
     try {
       const result = await setStudentPassword(password, confirmation);
-      if ("error" in result) {
-        setError(result.error);
+      if (!("destination" in result) || !result.destination) {
+        setError(("error" in result && result.error) || "Unable to update password.");
         return;
       }
       router.replace(result.destination);

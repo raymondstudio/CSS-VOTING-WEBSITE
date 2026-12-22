@@ -20,12 +20,12 @@ export default function LoginPage() {
     setLoading(true);
     try {
       const result = await signInStudent(matriculationNumber, password);
-      if ("error" in result) {
-        setError(result.error);
-      } else {
-        router.push(result.destination);
-        router.refresh();
+      if (!("destination" in result) || !result.destination) {
+        setError(("error" in result && result.error) || "Unable to sign in.");
+        return;
       }
+      router.push(result.destination);
+      router.refresh();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in.");
     } finally {

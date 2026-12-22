@@ -20,12 +20,12 @@ export default function AdminLoginPage() {
     setLoading(true);
     try {
       const result = await signInAdmin(email, password);
-      if ("error" in result) {
-        setError(result.error);
-      } else {
-        router.replace(result.destination);
-        router.refresh();
+      if (!("destination" in result) || !result.destination) {
+        setError(("error" in result && result.error) || "Unable to sign in.");
+        return;
       }
+      router.replace(result.destination);
+      router.refresh();
     } catch {
       setError("Administrator authentication is unavailable. Please try again.");
     } finally {
