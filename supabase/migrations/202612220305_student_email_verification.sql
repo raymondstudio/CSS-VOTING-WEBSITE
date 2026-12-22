@@ -11,6 +11,7 @@ begin
     or to_regclass('public.draft_selections') is null
     or to_regclass('public.voter_participation') is null
     or to_regprocedure('public.is_admin()') is null
+    or to_regprocedure('public.provision_student_auth(uuid,uuid,text,timestamptz)') is null
   then
     raise exception 'Student activation and hardened election migrations must be applied before migration 305';
   end if;
@@ -173,6 +174,73 @@ drop trigger if exists voter_participation_require_completed_setup on public.vot
 create trigger voter_participation_require_completed_setup
 before insert or update on public.voter_participation
 for each row execute function public.enforce_student_email_setup_for_ballot();
+
+create or replace function public.provision_student_auth(
+  p_student_id uuid,
+  p_auth_user_id uuid,
+  p_code_hash text,
+  p_expires_at timestamptz
+)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_student public.authorized_students;
+begin
+  if not public.is_admin() then
+    raise exception 'Only administrators may provision student accounts';
+  end if;
+  if p_student_id is null or p_auth_user_id is null
+     or p_code_hash is null or p_code_hash !~ '^[0-9a-f]{64}$'
+     or p_expires_at is null
+     or p_expires_at <= now()
+     or p_expires_at > now() + interval '48 hours' then
+    raise exception 'Activation code parameters are invalid';
+  end if;
+
+  select * into v_student
+  from public.authorized_students
+  where id = p_student_id
+  for update;
+
+  if v_student.id is null then
+    raise exception 'Authorized student not found';
+  end if;
+  if not v_student.eligible or v_student.account_status <> 'verified' then
+    raise exception 'Student is not eligible for account provisioning';
+  end if;
+  if v_student.auth_user_id is not null then
+    raise exception 'Student account is already provisioned';
+  end if;
+
+  update public.student_activation_codes
+  set revoked_at = now()
+  where student_id = p_student_id
+    and redeemed_at is null
+    and revoked_at is null;
+
+  update public.authorized_students
+  set auth_user_id = p_auth_user_id,
+      password_setup_required = true,
+      email_setup_required = true,
+      updated_at = now()
+  where id = p_student_id;
+
+  insert into public.student_activation_codes (
+    student_id, code_hash, expires_at, created_by
+  )
+  values (p_student_id, p_code_hash, p_expires_at, auth.uid());
+
+  insert into public.audit_logs (admin_id, action, context)
+  values (
+    auth.uid(),
+    'student.account_provisioned',
+    jsonb_build_object('student_id', p_student_id, 'expires_at', p_expires_at)
+  );
+end;
+$$;
 
 create or replace function public.get_student_vote_status(p_election_id uuid)
 returns table (eligible boolean, submitted boolean)
