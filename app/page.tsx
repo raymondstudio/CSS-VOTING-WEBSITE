@@ -1,69 +1,166 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, CalendarDays, ChevronRight, LockKeyhole, UserRoundCheck } from "lucide-react";
+import { DepartmentBrand } from "@/components/brand";
+import { Countdown } from "@/components/countdown";
+import { election, positions } from "@/lib/fixtures";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-ivory">
+      <header className="bg-navy text-white">
+        <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
+          <DepartmentBrand inverse />
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Primary navigation">
+            <Link className="nav-link" href="#election">Election</Link>
+            <Link className="nav-link" href="#candidates">Candidates</Link>
+            <Link className="nav-link" href="#how-to-vote">How to vote</Link>
+          </nav>
+          <Link href="/login" className="inline-flex h-11 items-center gap-2 border border-white/20 px-4 text-sm font-semibold transition hover:border-white/50 hover:bg-white/10">
+            Sign in <ArrowRight className="size-4" />
+          </Link>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      </header>
+
+      <section className="relative overflow-hidden bg-navy text-white">
+        <div className="absolute inset-0 opacity-[0.08] [background-image:linear-gradient(rgba(255,255,255,.5)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.5)_1px,transparent_1px)] [background-size:48px_48px]" />
+        <div className="relative mx-auto grid min-h-[620px] max-w-[1440px] items-center px-5 py-16 sm:px-8 lg:grid-cols-[1.18fr_.82fr] lg:px-12">
+          <div className="max-w-3xl">
+            <div className="mb-8 flex items-center gap-3">
+              <span className="h-px w-10 bg-brass" />
+              <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">Departmental Election 2026</span>
+            </div>
+            <h1 className="display-title max-w-4xl font-semibold">
+              Your Vote.<br />
+              <span className="text-white/48">Your Voice.</span><br />
+              Your Future.
+            </h1>
+            <p className="mt-8 max-w-xl text-lg leading-8 text-white/68">
+              Take part in choosing the student representatives who will lead the Cyber Security Department forward.
+            </p>
+            <div className="mt-10 flex flex-col gap-3 sm:flex-row">
+              <Link href="/login" className="inline-flex h-13 items-center justify-center gap-3 bg-cobalt px-6 text-sm font-bold text-white transition hover:bg-[#3557de]">
+                Sign in to vote <ArrowRight className="size-4" />
+              </Link>
+              <Link href="#how-to-vote" className="inline-flex h-13 items-center justify-center gap-3 border border-white/20 px-6 text-sm font-bold text-white transition hover:bg-white/8">
+                How to vote
+              </Link>
+            </div>
+          </div>
+
+          <div className="mt-14 hidden justify-end lg:flex">
+            <div className="relative w-[410px] border border-white/12 bg-white/[0.035] p-5">
+              <div className="absolute -left-5 -top-5 size-10 border-l border-t border-brass" />
+              <div className="border border-white/10 bg-navy p-7">
+                <div className="flex items-center justify-between border-b border-white/10 pb-5">
+                  <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/50">Official ballot</span>
+                  <LockKeyhole className="size-5 text-brass" />
+                </div>
+                <div className="py-7">
+                  <span className="text-xs text-white/45">Election status</span>
+                  <div className="mt-2 flex items-center gap-2 text-xl font-semibold">
+                    <span className="size-2 rounded-full bg-brass" />
+                    {election.status}
+                  </div>
+                </div>
+                <div className="space-y-3">
+                  {positions.map((position, index) => (
+                    <div key={position.id} className="flex items-center gap-4 border-t border-white/10 py-4">
+                      <span className="font-mono text-xs text-white/35">0{index + 1}</span>
+                      <span className="text-sm font-medium">{position.title}</span>
+                      <ChevronRight className="ml-auto size-4 text-white/30" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-      </main>
-    </div>
+      </section>
+
+      <section id="election" className="border-b border-navy/10 bg-white">
+        <div className="mx-auto grid max-w-[1440px] md:grid-cols-[1fr_auto]">
+          <div className="grid border-b border-navy/10 md:grid-cols-3 md:border-b-0 md:border-r md:border-navy/10">
+            <div className="border-b border-navy/10 p-6 md:border-b-0 md:border-r md:border-navy/10 sm:p-8">
+              <CalendarDays className="mb-5 size-5 text-cobalt" />
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Voting opens</p>
+              <p className="mt-2 font-semibold text-navy">28 December 2026</p>
+            </div>
+            <div className="border-b border-navy/10 p-6 md:border-b-0 md:border-r md:border-navy/10 sm:p-8">
+              <CalendarDays className="mb-5 size-5 text-cobalt" />
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Voting closes</p>
+              <p className="mt-2 font-semibold text-navy">4 January 2027</p>
+            </div>
+            <div className="p-6 sm:p-8">
+              <UserRoundCheck className="mb-5 size-5 text-cobalt" />
+              <p className="text-xs font-bold uppercase tracking-[0.16em] text-navy/45">Election status</p>
+              <p className="mt-2 font-semibold text-navy">{election.status}</p>
+            </div>
+          </div>
+          <div className="flex min-h-36 items-center justify-center bg-navy px-3 text-white">
+            <Countdown target={election.endsAt} />
+          </div>
+        </div>
+      </section>
+
+      <section id="candidates" className="paper-grid py-20 sm:py-28">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <div className="flex flex-col justify-between gap-5 border-b border-navy/12 pb-7 sm:flex-row sm:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Election slate</p>
+              <h2 className="mt-3 text-4xl font-semibold tracking-tight text-navy sm:text-5xl">Meet the candidates</h2>
+            </div>
+            <Link href="/login" className="inline-flex items-center gap-2 text-sm font-bold text-navy">
+              View full candidate list <ArrowRight className="size-4" />
+            </Link>
+          </div>
+          <div className="mt-10 grid gap-5 md:grid-cols-2">
+            {positions[0].candidates.map((candidate) => (
+              <article key={candidate.id} className="grid grid-cols-[130px_1fr] border border-navy/10 bg-white sm:grid-cols-[180px_1fr]">
+                <div className="grid min-h-64 place-items-center bg-navy text-5xl font-semibold text-white/90">
+                  {candidate.initials}
+                </div>
+                <div className="flex flex-col p-6 sm:p-8">
+                  <p className="text-xs font-bold uppercase tracking-[0.16em] text-cobalt">{candidate.position}</p>
+                  <h3 className="mt-3 text-2xl font-semibold text-navy">{candidate.name}</h3>
+                  <p className="mt-4 text-sm leading-6 text-navy/60">{candidate.biography}</p>
+                  <Link href="/login" className="mt-auto pt-6 text-sm font-bold text-navy">View profile <ChevronRight className="inline size-4" /></Link>
+                </div>
+              </article>
+            ))}
+          </div>
+          <div className="mt-5 border border-navy/10 bg-ivory px-6 py-5 text-sm text-navy/60">
+            Live results are hidden until the election configuration allows public publication.
+          </div>
+        </div>
+      </section>
+
+      <section id="how-to-vote" className="bg-white py-20 sm:py-28">
+        <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-12">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Voting guide</p>
+          <h2 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-navy sm:text-5xl">A clear process, from sign-in to confirmation.</h2>
+          <div className="mt-12 grid gap-px bg-navy/10 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["01", "Sign in", "Use your authorized institutional student account."],
+              ["02", "Choose", "Review candidates and save one selection per position."],
+              ["03", "Review", "Check every choice and return to change it if needed."],
+              ["04", "Submit", "Confirm your complete ballot. Saved choices are not official votes."],
+            ].map(([number, title, text]) => (
+              <article key={number} className="min-h-52 bg-white p-7">
+                <span className="font-mono text-xs text-cobalt">{number}</span>
+                <h3 className="mt-12 text-xl font-semibold text-navy">{title}</h3>
+                <p className="mt-3 text-sm leading-6 text-navy/60">{text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <footer className="bg-navy text-white">
+        <div className="mx-auto flex max-w-[1440px] flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-center md:justify-between lg:px-12">
+          <DepartmentBrand inverse />
+          <p className="text-xs text-white/45">Official departmental election platform</p>
+        </div>
+      </footer>
+    </main>
   );
 }

@@ -1,0 +1,40 @@
+import Link from "next/link";
+import { Bell, LayoutDashboard, Settings, Vote, BarChart3, LogOut } from "lucide-react";
+import { DepartmentBrand } from "@/components/brand";
+
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-ivory md:grid md:grid-cols-[240px_1fr]">
+      <aside className="flex min-h-20 items-center bg-navy px-5 text-white md:min-h-screen md:flex-col md:items-stretch md:justify-between md:px-5 md:py-6">
+        <div>
+          <DepartmentBrand inverse />
+          <nav className="mt-10 hidden space-y-1 md:block" aria-label="Student navigation">
+            {[
+              ["/portal", "Overview", LayoutDashboard],
+              ["/portal/ballot", "My ballot", Vote],
+              ["/results", "Results", BarChart3],
+              ["/portal/settings", "Settings", Settings],
+            ].map(([href, label, Icon]) => (
+              <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 transition hover:bg-white/8 hover:text-white">
+                <Icon className="size-4" /> {String(label)}
+              </Link>
+            ))}
+          </nav>
+        </div>
+        <Link href="/login" className="hidden h-11 items-center gap-3 px-3 text-sm text-white/50 md:flex">
+          <LogOut className="size-4" /> Sign out
+        </Link>
+      </aside>
+      <div className="min-w-0">
+        <header className="flex h-20 items-center justify-between border-b border-navy/10 bg-white px-5 sm:px-8">
+          <p className="hidden text-sm font-semibold text-navy sm:block">Student portal</p>
+          <Link href="/portal" className="flex size-10 items-center justify-center border border-navy/10 text-navy/55">
+            <Bell className="size-4" />
+            <span className="sr-only">Announcements</span>
+          </Link>
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}

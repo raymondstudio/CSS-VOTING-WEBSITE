@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { BarChart3, Bell, ChevronLeft, Gavel, Megaphone, Users, Vote } from "lucide-react";
+import { DepartmentBrand } from "@/components/brand";
+
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="min-h-screen bg-[#eef0f3] md:grid md:grid-cols-[250px_1fr]">
+      <aside className="bg-navy px-5 py-5 text-white md:min-h-screen">
+        <DepartmentBrand inverse />
+        <nav className="mt-10 space-y-1" aria-label="Administration navigation">
+          {[
+            ["/admin", "Overview", BarChart3],
+            ["/admin/elections", "Elections", Gavel],
+            ["/admin/candidates", "Candidates", Vote],
+            ["/admin/students", "Students", Users],
+            ["/admin/announcements", "Announcements", Megaphone],
+          ].map(([href, label, Icon]) => (
+            <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 hover:bg-white/8 hover:text-white">
+              <Icon className="size-4" /> {String(label)}
+            </Link>
+          ))}
+        </nav>
+        <Link href="/" className="mt-10 hidden items-center gap-2 px-3 text-xs text-white/45 md:flex">
+          <ChevronLeft className="size-4" /> Public site
+        </Link>
+      </aside>
+      <div>
+        <header className="flex h-20 items-center justify-between border-b border-navy/10 bg-white px-5 sm:px-8">
+          <p className="text-sm font-semibold text-navy">Election administration</p>
+          <Bell className="size-4 text-navy/45" />
+        </header>
+        {children}
+      </div>
+    </div>
+  );
+}
