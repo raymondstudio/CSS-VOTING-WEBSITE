@@ -2,18 +2,17 @@
 
 ## Summary
 
-This repository contains a Next.js implementation of the FUTMINNA Cyber Security Department election platform. The first implementation stage includes:
+This repository contains a Next.js implementation of the FUTMINNA Cyber Security Department election platform. It includes:
 
 - Premium public landing page with configured election dates and countdown
 - Temporary department wordmark and replaceable official-logo slot
-- Student sign-in surface backed by Supabase when configured
-- Student dashboard and account settings
-- Multi-position candidate selection and ballot review interface
-- Hidden-by-default public results page
-- Administration layout and operational placeholders
-- Supabase schema, RLS, audit, election transition, and atomic ballot finalization SQL
+- Matriculation-number student sign-in and forced one-time account activation
+- Student dashboard, private draft ballot, final review, and atomic submission
+- Results page gated by database publication state
+- Administrator-only roster import, account provisioning, election controls, candidate management, and announcements
+- Supabase schema, RLS, audit history, election transitions, and anonymous final ballot storage
 
-Development candidate, election, and student values in `lib/fixtures.ts` are fixtures and must not be presented as official election records. Production routes must use database records and show an explicit unavailable/setup state when the database has not been configured.
+Development values in `lib/fixtures.ts` are fixtures and are not used by production-facing election routes. Production pages use database records and show explicit unavailable/setup states when the database has not been configured.
 
 ## Dependencies
 
@@ -21,6 +20,8 @@ Development candidate, election, and student values in `lib/fixtures.ts` are fix
 - React and TypeScript
 - Tailwind CSS
 - Supabase SSR and JavaScript clients
+- CSV Parse
+- TypeScript test runner (`tsx`)
 - Motion
 - Lucide React
 
@@ -34,7 +35,7 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-Without Supabase variables, the application remains usable as a development interface. The login page reports that authentication is not configured.
+Without Supabase variables, public pages show an explicit setup/unavailable state and authenticated routes cannot be used.
 
 ## Supabase setup
 
@@ -48,12 +49,16 @@ Without Supabase variables, the application remains usable as a development inte
 5. Apply migrations in timestamp order, including:
    - `supabase/migrations/202612220301_create_election_platform.sql`
    - `supabase/migrations/202612220302_harden_election_integrity.sql`
-6. Configure Supabase Auth for administrator-controlled student provisioning.
-7. Link Auth users to `authorized_students.auth_user_id` only through the server-side provisioning workflow.
-8. Create approved admin rows in `admin_roles` using the trusted SQL editor, not a public registration route.
-9. Configure approved candidate media storage and enable Realtime only after publication policies are verified.
+   - `supabase/migrations/202612220303_student_activation_and_roster.sql`
+   - `supabase/migrations/202612220304_administration_and_candidate_media.sql`
+6. Enable the Supabase Auth email/password provider. Admin-created student accounts use an internal synthetic Auth alias (`student-<student UUID>@login.invalid`); this is not a collected/contact email and is never returned by application pages. Activation is confirmed by the server, not by email.
+7. Create the initial administrator Auth account through the trusted Supabase Dashboard, then add its UUID and `admin`/`super_admin` role to `admin_roles` through the trusted SQL editor. There is no public admin registration flow.
+8. Use **Administrator sign in** to import only the approved CSV fields (`full_name`, `matriculation_number`), preview it, and explicitly commit. Student accounts are provisioned individually; their one-time activation codes are shown once and must be delivered offline.
+9. Configure and verify the election schedule, positions, candidates, and administrator roles before opening voting. Results remain hidden until an administrator closes and explicitly publishes them.
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
+
+The service-role key is used only by the server-side student provisioning route to create an Auth account. It is imported by a `server-only` module, is not included in client components, and must remain in a private server environment variable.
 
 ### Safe migration recovery
 
@@ -84,7 +89,7 @@ The migration establishes:
 - Announcements and audit logs
 - Row-level security policies
 
-The initial migration is retained for history. Apply the follow-up security migration after it for the hardened behavior documented below.
+The first migration defines the base schema. Apply migrations 302-304 in order for anonymous final ballots, hardened RPCs, student activation, roster import, audited administrator operations, and candidate media storage.
 
 ## Secret ballot schema decision
 
@@ -107,14 +112,14 @@ The follow-up migration adds:
 
 Direct SQL access to student-linked draft records is limited by RLS. Privileged credentials must remain server-only. Public result access is through the publication-checked aggregation function; raw final ballot tables are not granted to client roles.
 
-Database behavior tests live in `supabase/tests/election_security.sql` and `supabase/tests/concurrent_finalize.sh`. They are intended to run against a disposable Supabase/PostgreSQL test database after applying both migrations:
+Database behavior tests live in `supabase/tests/election_security.sql` and `supabase/tests/concurrent_finalize.sh`. They are intended to run against a disposable Supabase/PostgreSQL test database after applying all four migrations:
 
 ```bash
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/election_security.sql
 DATABASE_URL="$DATABASE_URL" bash supabase/tests/concurrent_finalize.sh
 ```
 
-The pgTAP suite covers student authorization, account and election eligibility, cross-election/candidate integrity, incomplete and duplicate submissions, state-transition permissions, result visibility/aggregation, turnout, and protected table/function privileges. The concurrency script creates disposable test rows and races two finalization transactions; run only against a disposable database.
+The pgTAP suite covers student authorization, account and election eligibility, roster import, activation-code redemption, cross-election/candidate integrity, incomplete and duplicate submissions, state-transition permissions, result visibility/aggregation, turnout, and protected table/function privileges. The concurrency script creates disposable test rows and races two finalization transactions; run only against a disposable database. Do not report database authorization, concurrency, or ballot-secrecy tests as passed until these scripts have run against a configured disposable database.
 
 ## File structure
 
@@ -134,21 +139,22 @@ lib/
 supabase/migrations/    PostgreSQL and RLS migration
 ```
 
-## Backend work still required
+## Identity, roster, and ballot operations
 
-- Provision and link authorized student accounts through a server-only invitation flow
-- Implement authenticated server data loading for the portal
-- Persist drafts and call `finalize_ballot` atomically
-- Implement live election and draft state from Supabase
-- Add CSV student import and eligibility management
-- Add election, position, candidate, announcement, and audit administration actions
-- Upload and serve approved candidate portraits from Supabase Storage
-- Enable realtime result subscription only after visibility rules are verified
-- Add end-to-end election integrity and authorization tests
+- The authorized roster stores only full name and normalized matriculation number as student identity fields. Auth links, global eligibility, account status, activation state, and audit records are internal control metadata.
+- Roster CSV import requires `full_name` and `matriculation_number`, ignores unrelated columns, rejects invalid/duplicate normalized numbers, is limited to 5 MB / 10,000 rows, and executes as one database transaction. Existing names are preserved unless the administrator explicitly selects the update option; CSV imports do not modify Auth links or eligibility.
+- Account provisioning creates a random 192-bit one-time code, stores only its SHA-256 hash in a table inaccessible to client roles, and expires it after 24 hours. Successful first sign-in consumes it once and requires a new 12-character-minimum password. The administrator must deliver the code offline and must not store it in screenshots or tickets.
+- Auth uses Supabase's email/password provider with an internal synthetic alias because Supabase password sign-in requires an email or phone identifier. Confirm on the actual Supabase project that `.invalid` aliases are accepted by its Auth configuration before issuing any student accounts. No email is sent by the provisioning route.
+- The result page calls only the publication-checked aggregate RPC. Raw participation, student-linked drafts, and anonymous candidate selections are not granted to client roles. Admin aggregate statistics do not expose choices.
+- Election transitions are explicit; scheduled pause estimates never cause automatic resumption. Voting opens/closes only through authorized database functions and database time-window checks.
+- Candidate photos are public media after upload. The admin upload route restricts type, checks file signatures, and enforces the 5 MB limit; do not upload private or sensitive imagery.
 
 ## Validation
 
 ```bash
+npm test
 npm run lint
 npm run build
 ```
+
+Static/unit tests do not replace the Supabase database tests. The SQL migrations and pgTAP/concurrency suite have not been run against the target database in this workspace because a direct PostgreSQL connection was unavailable. Do not claim production readiness until the read-only migration preflight, all database tests, and an end-to-end authorization/secrecy review have passed on a disposable project.

@@ -20,7 +20,7 @@ values
   ('20000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000003', 'TEST/003', 'Eligible Student', true, 'verified', false),
   ('20000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000004', 'TEST/004', 'Incomplete Student', true, 'verified', false),
   ('20000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000006', 'TEST/006', 'Suspended Student', true, 'suspended', false),
-  ('20000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000007', 'TEST/007', 'Activation Student', true, 'verified', true);
+  ('20000000-0000-0000-0000-000000000007', null, 'TEST/007', 'Activation Student', true, 'verified', true);
 
 insert into public.admin_roles (user_id, role)
 values ('10000000-0000-0000-0000-000000000005', 'admin');

@@ -65,8 +65,8 @@ begin
   if v_student.id is null then
     raise exception 'Authorized student not found';
   end if;
-  if v_student.auth_user_id is not null and v_student.auth_user_id <> p_auth_user_id then
-    raise exception 'Student is already linked to a different Auth account';
+  if v_student.auth_user_id is not null then
+    raise exception 'Student account is already provisioned';
   end if;
 
   update public.student_activation_codes

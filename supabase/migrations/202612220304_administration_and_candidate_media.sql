@@ -284,7 +284,8 @@ returns table (
   election_status public.election_status,
   eligible_voters bigint,
   finalized_ballots bigint,
-  draft_ballots bigint
+  draft_ballots bigint,
+  turnout_percentage numeric
 )
 language plpgsql
 stable
@@ -299,13 +300,23 @@ begin
   return query
   select
     e.status,
-    (select count(*)::bigint from public.election_eligibility ee
-      where ee.election_id = e.id and ee.eligible),
-    (select count(*)::bigint from public.voter_participation vp
-      where vp.election_id = e.id),
-    (select count(*)::bigint from public.draft_ballots db
-      where db.election_id = e.id)
+    stats.eligible_voters,
+    stats.finalized_ballots,
+    stats.draft_ballots,
+    case
+      when stats.eligible_voters = 0 then 0::numeric
+      else round(stats.finalized_ballots::numeric * 100 / stats.eligible_voters, 2)
+    end
   from public.elections e
+  cross join lateral (
+    select
+      (select count(*)::bigint from public.election_eligibility ee
+        where ee.election_id = e.id and ee.eligible) as eligible_voters,
+      (select count(*)::bigint from public.voter_participation vp
+        where vp.election_id = e.id) as finalized_ballots,
+      (select count(*)::bigint from public.draft_ballots db
+        where db.election_id = e.id) as draft_ballots
+  ) stats
   where e.id = p_election_id;
 end;
 $$;

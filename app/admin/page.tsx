@@ -17,6 +17,7 @@ export default async function AdminPage() {
     eligible_voters: number;
     finalized_ballots: number;
     draft_ballots: number;
+    turnout_percentage: number;
   } | null = null;
   if (election) {
     const { data, error } = await supabase.rpc("get_admin_election_stats", {
@@ -38,6 +39,7 @@ export default async function AdminPage() {
     ["Eligible students", stats?.eligible_voters.toLocaleString() ?? "—", Users],
     ["Finalized ballots", stats?.finalized_ballots.toLocaleString() ?? "—", Vote],
     ["Draft ballots", stats?.draft_ballots.toLocaleString() ?? "—", CircleAlert],
+    ["Turnout", stats ? `${stats.turnout_percentage}%` : "—", CircleAlert],
   ] as const;
 
   return (
@@ -53,7 +55,7 @@ export default async function AdminPage() {
         </Link>
       </div>
 
-      <div className="mt-8 grid gap-px border border-navy/10 bg-navy/10 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="mt-8 grid gap-px border border-navy/10 bg-navy/10 sm:grid-cols-2 xl:grid-cols-5">
         {metrics.map(([label, value, Icon]) => (
           <section key={label} className="bg-white p-6">
             <Icon className="size-5 text-cobalt" />
