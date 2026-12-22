@@ -5,6 +5,7 @@ import { isSameOriginRequest } from "@/lib/csrf";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const bucket = "candidate-portraits";
 const maxPortraitSize = 5 * 1024 * 1024;
+const maxRequestSize = maxPortraitSize + 256 * 1024;
 
 function imageExtension(file: File) {
   if (file.size === 0 || file.size > maxPortraitSize) return null;
@@ -33,6 +34,11 @@ export async function POST(request: Request) {
 
     const context = await getAdminContext();
     if (!context) return Response.json({ error: "Administrator access is required." }, { status: 403 });
+
+    const contentLength = Number(request.headers.get("content-length"));
+    if (Number.isFinite(contentLength) && contentLength > maxRequestSize) {
+      return Response.json({ error: "Candidate form exceeds the 5 MB portrait limit." }, { status: 413 });
+    }
 
     let form: FormData;
     try {

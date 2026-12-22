@@ -12,12 +12,14 @@ export async function setCandidateDisqualified(candidateId: string, disqualified
   const context = await getAdminContext();
   if (!context) return { error: "Administrator access is required." };
 
-  const { error } = await context.supabase
+  const { data, error } = await context.supabase
     .from("candidates")
     .update({ disqualified })
-    .eq("id", candidateId);
-  if (error) {
-    console.error("Candidate disqualification update failed.", error.message);
+    .eq("id", candidateId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) {
+    if (error) console.error("Candidate disqualification update failed.", error.message);
     return { error: "Candidate status could not be changed." };
   }
   revalidatePath("/admin/candidates");

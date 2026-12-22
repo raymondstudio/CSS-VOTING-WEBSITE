@@ -58,7 +58,7 @@ Without Supabase variables, public pages show an explicit setup/unavailable stat
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
 
-The service-role key is used only by the server-side student provisioning route to create an Auth account. It is imported by a `server-only` module, is not included in client components, and must remain in a private server environment variable.
+The service-role key is used only by server-side student sign-in lookup and account provisioning. It is imported through a `server-only` module, is not included in client components, and must remain in a private server environment variable.
 
 ### Safe migration recovery
 

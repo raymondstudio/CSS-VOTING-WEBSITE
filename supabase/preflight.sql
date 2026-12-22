@@ -13,9 +13,9 @@ begin
     execute
       'select coalesce(string_agg(version::text, '','' order by version::text), ''none'')
        from supabase_migrations.schema_migrations
-       where version::text in ($1, $2)'
+       where version::text in ($1, $2, $3, $4)'
     into applied_versions
-    using '202612220301', '202612220302';
+    using '202612220301', '202612220302', '202612220303', '202612220304';
     raise notice 'Election migration versions recorded: %', applied_versions;
   end if;
 end;
@@ -39,6 +39,7 @@ declare
     'election_eligibility',
     'anonymous_ballots',
     'anonymous_selections',
+    'student_activation_codes',
     'audit_logs',
     'election_state_history'
   ];
