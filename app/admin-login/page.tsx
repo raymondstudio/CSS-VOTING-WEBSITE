@@ -35,7 +35,7 @@ export default function AdminLoginPage() {
 
   return (
     <main className="grid min-h-screen bg-ivory lg:grid-cols-[1fr_1fr]">
-      <section className="flex min-h-64 flex-col justify-between bg-navy p-6 text-white sm:p-10 lg:min-h-screen">
+      <section className="flex min-h-36 flex-col justify-between bg-navy p-6 text-white sm:min-h-64 sm:p-10 lg:min-h-screen">
         <DepartmentBrand inverse />
         <div className="hidden max-w-xl lg:block">
           <div className="mb-8 h-px w-16 bg-gold" />

@@ -165,9 +165,14 @@ app/
   portal/               Student dashboard and ballot
   results/page.tsx      Visibility-controlled result centre
   admin/                Administration shell
+  favicon.ico           Valid browser-tab favicon
+  icon.png              Next.js application icon
+  apple-icon.png        Home-screen icon
 components/
-  brand.tsx             Temporary departmental wordmark
+  brand.tsx             Cyber Security Students Association emblem and brand lockup
   countdown.tsx         Deadline countdown
+public/
+  cyber-security-emblem.png  Transparent logo asset used by the shared brand
 lib/
   fixtures.ts           Development-only fixture data
   supabase/             Browser and server Supabase clients
