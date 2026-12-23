@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, ChevronRight, LockKeyhole, UserRoundCheck } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
@@ -14,7 +15,37 @@ function formatDate(value: string) {
   }).format(new Date(value));
 }
 
-export default async function Home() {
+export default function Home() {
+  return (
+    <Suspense fallback={<HomeLoading />}>
+      <ElectionHome />
+    </Suspense>
+  );
+}
+
+function HomeLoading() {
+  return (
+    <main className="min-h-screen bg-ivory">
+      <header className="bg-navy text-white">
+        <div className="mx-auto flex h-20 max-w-[1440px] items-center justify-between px-5 sm:px-8 lg:px-12">
+          <DepartmentBrand inverse />
+          <Link href="/login" className="action-primary inline-flex h-11 items-center px-4 text-sm font-bold">
+            Student sign in
+          </Link>
+        </div>
+      </header>
+      <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12">
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-cobalt">Election information</p>
+        <h1 className="mt-3 max-w-2xl text-4xl font-semibold tracking-tight text-navy sm:text-5xl">
+          Your vote. Your voice. Your future.
+        </h1>
+        <p role="status" className="mt-6 text-sm text-navy/60">Loading the current election details…</p>
+      </section>
+    </main>
+  );
+}
+
+async function ElectionHome() {
   const overview = await getElectionOverview();
   const election = overview.state === "ready" ? overview.election : null;
   const positions = overview.state === "ready" ? overview.positions : [];

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Bell, LayoutDashboard, Settings, Vote, BarChart3, LogOut, Shield, type LucideIcon } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
@@ -7,7 +8,26 @@ import { signOutStudent } from "./actions";
 
 export const instant = false;
 
-export default async function PortalLayout({ children }: { children: React.ReactNode }) {
+export default function PortalLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<PortalLoading />}>
+      <AuthenticatedPortalLayout>{children}</AuthenticatedPortalLayout>
+    </Suspense>
+  );
+}
+
+function PortalLoading() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-navy px-5 text-center text-white">
+      <div>
+        <p className="text-sm font-semibold">FUTMINNA Cyber Security Department</p>
+        <p role="status" className="mt-3 text-sm text-white/65">Loading your secure student portal…</p>
+      </div>
+    </main>
+  );
+}
+
+async function AuthenticatedPortalLayout({ children }: { children: React.ReactNode }) {
   const context = await getCurrentStudent();
   if (!context) redirect("/login");
 

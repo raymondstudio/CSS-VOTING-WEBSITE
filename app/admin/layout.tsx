@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { BarChart3, Bell, ChevronLeft, Gavel, LogOut, Megaphone, Users, Vote } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
@@ -6,7 +7,26 @@ import { signOutAdmin } from "./actions";
 
 export const instant = false;
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense fallback={<AdminLoading />}>
+      <AuthenticatedAdminLayout>{children}</AuthenticatedAdminLayout>
+    </Suspense>
+  );
+}
+
+function AdminLoading() {
+  return (
+    <main className="grid min-h-screen place-items-center bg-navy px-5 text-center text-white">
+      <div>
+        <p className="text-sm font-semibold">FUTMINNA Election Administration</p>
+        <p role="status" className="mt-3 text-sm text-white/65">Verifying administrator access…</p>
+      </div>
+    </main>
+  );
+}
+
+async function AuthenticatedAdminLayout({ children }: { children: React.ReactNode }) {
   await requireAdmin();
 
   return (

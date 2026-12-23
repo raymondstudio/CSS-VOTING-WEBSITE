@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
 import { DepartmentBrand } from "@/components/brand";
@@ -5,7 +6,31 @@ import { getVisibleElectionResults } from "@/lib/election-data";
 
 export const instant = false;
 
-export default async function ResultsPage() {
+export default function ResultsPage() {
+  return (
+    <Suspense fallback={<ResultsLoading />}>
+      <PublishedResults />
+    </Suspense>
+  );
+}
+
+function ResultsLoading() {
+  return (
+    <main className="min-h-screen bg-ivory">
+      <header className="bg-navy">
+        <div className="mx-auto flex h-20 max-w-[1440px] items-center px-5 sm:px-8 lg:px-12">
+          <DepartmentBrand inverse />
+        </div>
+      </header>
+      <section className="mx-auto max-w-[1440px] px-5 py-16 sm:px-8 lg:px-12 lg:py-24">
+        <h1 className="text-4xl font-semibold tracking-tight text-navy sm:text-5xl">Official result centre</h1>
+        <p role="status" className="mt-5 text-sm text-navy/60">Checking whether results have been published…</p>
+      </section>
+    </main>
+  );
+}
+
+async function PublishedResults() {
   const data = await getVisibleElectionResults();
   const groupedResults = data.state === "ready"
     ? Object.values(

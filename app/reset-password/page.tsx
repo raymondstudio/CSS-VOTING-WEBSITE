@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { DepartmentBrand } from "@/components/brand";
 import { getCurrentUserContext } from "@/lib/auth";
@@ -5,7 +6,15 @@ import { ResetPasswordForm } from "./form";
 
 export const instant = false;
 
-export default async function ResetPasswordPage() {
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={<main className="grid min-h-screen place-items-center bg-ivory px-5 py-12"><p role="status" className="text-sm text-navy/60">Verifying your password-reset session…</p></main>}>
+      <ResetPasswordContent />
+    </Suspense>
+  );
+}
+
+async function ResetPasswordContent() {
   const context = await getCurrentUserContext();
   if (!context) redirect("/login?reset=invalid");
 
