@@ -156,7 +156,7 @@ export function AdminStudents({
             type="button"
             disabled={!file || pending}
             onClick={() => void sendRoster("/api/admin/roster/preview")}
-            className="h-11 bg-cobalt px-5 text-sm font-bold text-white disabled:opacity-50"
+            className="action-primary h-11 px-5 text-sm font-bold disabled:opacity-50"
           >
             Preview
           </button>
@@ -191,7 +191,7 @@ export function AdminStudents({
               type="button"
               disabled={!preview.valid || !file || pending}
               onClick={() => void sendRoster("/api/admin/roster/import")}
-              className="mt-4 h-11 bg-navy px-5 text-sm font-bold text-white disabled:opacity-50"
+              className="action-primary mt-4 h-11 px-5 text-sm font-bold disabled:opacity-50"
             >
               Import roster
             </button>
@@ -276,7 +276,7 @@ export function AdminStudents({
                           type="button"
                           disabled={provisioningFor !== null}
                           onClick={() => void provision(student.id)}
-                          className="h-9 border border-cobalt px-3 text-xs font-bold text-cobalt disabled:opacity-50"
+                          className="h-9 border border-gold px-3 text-xs font-bold text-navy transition hover:bg-gold-soft disabled:opacity-50"
                         >
                           {provisioningFor === student.id ? "Creating…" : "Create account"}
                         </button>

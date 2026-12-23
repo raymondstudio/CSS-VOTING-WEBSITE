@@ -38,17 +38,17 @@ export default function AdminLoginPage() {
       <section className="flex min-h-64 flex-col justify-between bg-navy p-6 text-white sm:p-10 lg:min-h-screen">
         <DepartmentBrand inverse />
         <div className="hidden max-w-xl lg:block">
-          <div className="mb-8 h-px w-16 bg-brass" />
+          <div className="mb-8 h-px w-16 bg-gold" />
           <p className="text-4xl font-semibold leading-tight tracking-tight">Election operations are restricted to designated administrators.</p>
         </div>
       </section>
-      <section className="flex items-center justify-center px-5 py-12 sm:px-10">
+      <section className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="w-full max-w-md">
           <Link href="/" className="text-sm font-semibold text-navy/55 hover:text-navy">← Public site</Link>
-          <div className="mt-10 grid size-12 place-items-center border border-navy/10 bg-white text-cobalt">
+          <div className="mt-6 grid size-12 place-items-center border border-navy/10 bg-white text-cobalt sm:mt-10">
             <LockKeyhole className="size-5" />
           </div>
-          <h1 className="mt-7 text-4xl font-semibold tracking-tight text-navy">Administrator sign in</h1>
+          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-navy sm:mt-7">Administrator sign in</h1>
           <p className="mt-3 text-sm leading-6 text-navy/60">Use the administrator Auth account created and assigned a role through the trusted setup process.</p>
           <form onSubmit={handleSubmit} className="mt-8 space-y-5">
             <label className="block">
@@ -74,7 +74,7 @@ export default function AdminLoginPage() {
               />
             </label>
             {error && <p role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</p>}
-            <button disabled={loading} className="h-13 w-full bg-cobalt text-sm font-bold text-white disabled:opacity-60">
+            <button disabled={loading} className="action-primary h-13 w-full text-sm font-bold disabled:opacity-60">
               {loading ? "Verifying…" : "Continue"}
             </button>
           </form>

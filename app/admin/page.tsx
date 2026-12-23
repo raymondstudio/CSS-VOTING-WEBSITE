@@ -50,7 +50,7 @@ export default async function AdminPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">Election monitoring</h1>
           {election && <p className="mt-2 text-sm text-navy/50">{election.title}</p>}
         </div>
-        <Link href="/admin/elections" className="inline-flex h-12 items-center gap-2 bg-cobalt px-5 text-sm font-bold text-white">
+        <Link href="/admin/elections" className="action-primary inline-flex h-12 items-center gap-2 px-5 text-sm font-bold">
           Manage election <ArrowRight className="size-4" />
         </Link>
       </div>

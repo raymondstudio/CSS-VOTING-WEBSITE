@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { DepartmentBrand } from "@/components/brand";
 import { requestStudentPasswordReset } from "./actions";
 
 export default function ForgotPasswordPage() {
@@ -26,6 +27,9 @@ export default function ForgotPasswordPage() {
   return (
     <main className="grid min-h-screen place-items-center bg-ivory px-5 py-12">
       <section className="w-full max-w-md border border-navy/10 bg-white p-7 sm:p-10">
+        <div className="mb-9">
+          <DepartmentBrand />
+        </div>
         <h1 className="text-3xl font-semibold tracking-tight text-navy">Reset your password</h1>
         <p className="mt-3 text-sm leading-6 text-navy/60">
           Enter your matriculation number. If your account has a verified recovery email, we’ll send reset instructions there.
@@ -42,7 +46,7 @@ export default function ForgotPasswordPage() {
             />
           </label>
           {message && <p role="status" className="border-l-2 border-[#4f9a72] bg-ivory px-4 py-3 text-sm leading-6 text-navy">{message}</p>}
-          <button disabled={loading} className="h-12 w-full bg-cobalt text-sm font-bold text-white disabled:opacity-60">
+          <button disabled={loading} className="action-primary h-12 w-full text-sm font-bold disabled:opacity-60">
             {loading ? "Submitting…" : "Send reset instructions"}
           </button>
         </form>

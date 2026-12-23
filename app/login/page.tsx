@@ -38,7 +38,7 @@ export default function LoginPage() {
       <section className="flex min-h-72 flex-col justify-between bg-navy p-6 text-white sm:p-10 lg:min-h-screen lg:p-12">
         <DepartmentBrand inverse />
         <div className="hidden max-w-xl lg:block">
-          <div className="mb-8 h-px w-16 bg-brass" />
+          <div className="mb-8 h-px w-16 bg-gold" />
           <blockquote className="text-4xl font-semibold leading-tight tracking-tight">
             A secure process for choosing those who represent us.
           </blockquote>
@@ -47,16 +47,16 @@ export default function LoginPage() {
         <p className="hidden text-xs text-white/35 lg:block">Authorized student access only</p>
       </section>
 
-      <section className="flex items-center justify-center px-5 py-12 sm:px-10">
+      <section className="flex items-center justify-center px-5 py-8 sm:px-10 sm:py-12">
         <div className="w-full max-w-md">
-          <Link href="/" className="mb-12 text-sm font-semibold text-navy/55 hover:text-navy">← Back to election</Link>
-          <div className="mt-10 flex size-12 items-center justify-center border border-navy/10 bg-white text-cobalt">
+          <Link href="/" className="mb-8 text-sm font-semibold text-navy/55 hover:text-navy sm:mb-12">← Back to election</Link>
+          <div className="mt-6 flex size-12 items-center justify-center border border-navy/10 bg-white text-cobalt sm:mt-10">
             <LockKeyhole className="size-5" />
           </div>
-          <h1 className="mt-7 text-4xl font-semibold tracking-tight text-navy">Student sign in</h1>
-          <p className="mt-3 text-sm leading-6 text-navy/60">Sign in with your matriculation number. On your first sign-in, your password is your Student ID.</p>
+          <h1 className="mt-5 text-4xl font-semibold tracking-tight text-navy sm:mt-7">Student sign in</h1>
+          <p className="mt-2 text-sm leading-6 text-navy/60 sm:mt-3">Sign in with your matriculation number. On your first sign-in, your password is your Student ID.</p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+          <form onSubmit={handleSubmit} className="mt-6 space-y-5 sm:mt-8">
             <label className="block">
               <span className="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-navy/55">Matriculation number</span>
               <input
@@ -90,7 +90,7 @@ export default function LoginPage() {
               </span>
             </label>
             {error && <div role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</div>}
-            <button disabled={loading} type="submit" className="flex h-13 w-full items-center justify-center gap-3 bg-cobalt text-sm font-bold text-white transition hover:bg-[#3557de] disabled:cursor-not-allowed disabled:opacity-60">
+            <button disabled={loading} type="submit" className="action-primary flex h-13 w-full items-center justify-center gap-3 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-60">
               {loading ? "Signing in…" : "Continue"} <ArrowRight className="size-4" />
             </button>
           </form>

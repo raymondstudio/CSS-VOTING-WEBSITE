@@ -126,7 +126,7 @@ export function AdminElections({
             <span className="mb-2 block text-xs font-bold uppercase text-navy/50">Closes</span>
             <input required type="datetime-local" value={newEndsAt} onChange={(event) => setNewEndsAt(event.target.value)} className="h-11 w-full border border-navy/15 px-3 text-sm" />
           </label>
-          <button disabled={pending} className="h-11 bg-cobalt px-4 text-sm font-bold text-white disabled:opacity-50 md:col-span-4">Create upcoming election</button>
+          <button disabled={pending} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50 md:col-span-4">Create upcoming election</button>
         </form>
       </section>
 
@@ -146,7 +146,7 @@ export function AdminElections({
             <>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-navy/10 py-4">
                 <span className="text-xs font-bold uppercase tracking-wide text-navy/50">Current state</span>
-                <span className="border border-brass/40 px-3 py-2 text-xs font-bold capitalize text-[#8a6738]">{selected.status.replaceAll("_", " ")}</span>
+                <span className="border border-gold/50 bg-gold-soft px-3 py-2 text-xs font-bold capitalize text-navy">{selected.status.replaceAll("_", " ")}</span>
               </div>
               {selected.status === "upcoming" && (
                 <form onSubmit={submitConfiguration} className="grid gap-4 py-6 md:grid-cols-4">
@@ -167,16 +167,16 @@ export function AdminElections({
               )}
 
               <div className="flex flex-wrap gap-3 py-5">
-                {selected.status === "upcoming" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "open"))} className="h-11 bg-cobalt px-4 text-sm font-bold text-white">Open voting</button>}
+                {selected.status === "upcoming" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "open"))} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50">Open voting</button>}
                 {["open", "paused"].includes(selected.status) && (
                   <div className="flex flex-wrap items-center gap-2 text-xs text-navy/55">
                     {selected.status === "open" && <input type="datetime-local" value={resumeAt} onChange={(event) => setResumeAt(event.target.value)} className="h-11 border border-navy/15 px-3 text-sm text-navy" />}
-                    {selected.status === "open" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "paused", resumeAt))} className="h-11 border border-brass px-4 text-sm font-bold text-[#8a6738]">Pause voting</button>}
-                    {selected.status === "paused" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "open"))} className="h-11 bg-cobalt px-4 text-sm font-bold text-white">Resume voting</button>}
+                    {selected.status === "open" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "paused", resumeAt))} className="h-11 border border-gold px-4 text-sm font-bold text-navy transition hover:bg-gold-soft">Pause voting</button>}
+                    {selected.status === "paused" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "open"))} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50">Resume voting</button>}
                     <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "closed"))} className="h-11 border border-navy/15 px-4 text-sm font-bold text-navy">Close voting</button>
                   </div>
                 )}
-                {selected.status === "closed" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "results_published"))} className="h-11 bg-cobalt px-4 text-sm font-bold text-white">Publish results</button>}
+                {selected.status === "closed" && <button type="button" disabled={pending} onClick={() => act(() => transitionElection(selected.id, "results_published"))} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50">Publish results</button>}
                 {selected.status === "results_published" && (
                   <button type="button" disabled={pending} onClick={() => act(() => setResultsVisibility(selected.id, !selected.results_visible))} className="h-11 border border-navy/15 px-4 text-sm font-bold text-navy">
                     {selected.results_visible ? "Hide results" : "Show results"}
@@ -184,7 +184,7 @@ export function AdminElections({
                 )}
               </div>
               {selected.status === "paused" && (
-                <p className="border-l-2 border-brass bg-ivory px-4 py-3 text-sm text-navy/65">
+                <p className="border-l-2 border-gold bg-gold-soft px-4 py-3 text-sm text-navy/80">
                   Voting remains paused until an administrator resumes it. The estimate {selected.resume_at ? new Date(selected.resume_at).toLocaleString() : "is not configured"} does not trigger an automatic resume.
                 </p>
               )}

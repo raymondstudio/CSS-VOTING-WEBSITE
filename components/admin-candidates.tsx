@@ -125,7 +125,7 @@ export function AdminCandidates({
               <textarea maxLength={5000} rows={4} name="manifesto" defaultValue={editing?.manifesto ?? ""} disabled={!editable} className="w-full border border-navy/15 p-3 text-sm disabled:bg-ivory" />
             </label>
             <div className="flex gap-3 md:col-span-2">
-              <button disabled={pending || !editable || !electionPositions.length} className="h-11 bg-cobalt px-5 text-sm font-bold text-white disabled:opacity-50">
+              <button disabled={pending || !editable || !electionPositions.length} className="action-primary h-11 px-5 text-sm font-bold disabled:opacity-50">
                 {pending ? "Saving…" : editing ? "Save candidate" : "Add candidate"}
               </button>
               {editing && <button type="button" onClick={() => setEditing(null)} className="h-11 border border-navy/15 px-4 text-sm font-bold text-navy">Cancel</button>}

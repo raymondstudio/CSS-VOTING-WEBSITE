@@ -58,7 +58,7 @@ export default async function ResultsPage() {
                         </div>
                         <div className="flex items-center gap-4 sm:w-56">
                           <div className="h-2 flex-1 bg-navy/8">
-                            <div className="h-full bg-cobalt" style={{ width: `${candidate.vote_percentage}%` }} />
+                            <div className="h-full bg-gold" style={{ width: `${candidate.vote_percentage}%` }} />
                           </div>
                           <span className="w-16 text-right text-sm font-bold text-navy">{candidate.vote_percentage}%</span>
                         </div>

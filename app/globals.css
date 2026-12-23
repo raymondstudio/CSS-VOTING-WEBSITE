@@ -5,6 +5,9 @@
   --ivory: #f5f3ee;
   --cobalt: #4263eb;
   --brass: #c89b5c;
+  --gold: #f7c948;
+  --gold-hover: #e7b72f;
+  --gold-soft: #fff3cc;
   --red: #d94b50;
   --ink: #192235;
   --muted: #687184;
@@ -16,6 +19,8 @@
   --color-ivory: var(--ivory);
   --color-cobalt: var(--cobalt);
   --color-brass: var(--brass);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
   --color-red: var(--red);
   --color-ink: var(--ink);
   --font-sans: var(--font-geist-sans);
@@ -33,17 +38,38 @@ body {
   margin: 0;
   background: var(--ivory);
   color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: rgba(66, 99, 235, 0.18);
+  background: rgba(247, 201, 72, 0.42);
 }
 
 :focus-visible {
-  outline: 3px solid rgba(66, 99, 235, 0.35);
-  outline-offset: 3px;
+  outline: 2px solid var(--navy);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px var(--gold);
+}
+
+.action-primary {
+  background-color: var(--gold);
+  border-radius: 0.375rem;
+  color: var(--navy);
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.action-primary:hover:not(:disabled) {
+  background-color: var(--gold-hover);
+  box-shadow: 0 8px 18px rgba(16, 27, 45, 0.14);
+  transform: translateY(-1px);
+}
+
+.action-primary:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .display-title {
@@ -60,10 +86,11 @@ body {
 }
 
 .nav-link:hover {
-  color: white;
+  color: var(--gold);
 }
 
 .paper-grid {
+  background-color: #f8f6f0;
   background-image:
     linear-gradient(rgba(16, 27, 45, 0.045) 1px, transparent 1px),
     linear-gradient(90deg, rgba(16, 27, 45, 0.045) 1px, transparent 1px);

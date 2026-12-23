@@ -5,7 +5,7 @@
 This repository contains a Next.js implementation of the FUTMINNA Cyber Security Department election platform. It includes:
 
 - Premium public landing page with configured election dates and countdown
-- Temporary department wordmark and replaceable official-logo slot
+- Cyber Security Students Association emblem, yellow CTAs, and responsive student navigation
 - Matriculation-number sign-in with forced private-password and verified-email setup
 - Student dashboard, private draft ballot, final review, and atomic submission
 - Results page gated by database publication state
@@ -46,18 +46,50 @@ Without Supabase variables, public pages show an explicit setup/unavailable stat
    ```bash
    psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/preflight.sql
    ```
-5. Apply migrations in timestamp order, including:
+   `supabase/preflight.sql` is read-only, not a migration. It reports migration versions, relation counts, and selected policies without displaying student records. It can also be run in the Supabase SQL Editor. For a database that already has migrations or data, do not replay this list: inspect its current state, back it up, and apply only forward migrations confirmed to be missing.
+5. Only for a new, empty project, apply migrations in timestamp order through the Supabase migration workflow:
    - `supabase/migrations/202612220301_create_election_platform.sql`
    - `supabase/migrations/202612220302_harden_election_integrity.sql`
    - `supabase/migrations/202612220303_student_activation_and_roster.sql`
    - `supabase/migrations/202612220304_administration_and_candidate_media.sql`
    - `supabase/migrations/202612220305_student_email_verification.sql`
 6. Enable the Supabase Auth email/password provider and email confirmations. Student accounts use an internal synthetic Auth alias (`student-<student UUID>@login.invalid`) until they add a personal address. In Supabase Auth settings, disable **Secure email change** so verification does not require the inaccessible synthetic address, and set the **Change email address** template to include `{{ .Token }}` for the six-digit OTP. Configure the project Site URL and redirect allow-list to include `${NEXT_PUBLIC_SITE_URL}/auth/callback`.
-7. If no administrator exists, create a trusted bootstrap administrator Auth account through the Supabase Dashboard, copy its Auth UUID, and run `insert into public.admin_roles (user_id, role) values ('<AUTH_USER_UUID>'::uuid, 'admin');` in the trusted SQL editor. Sign in through **Administrator sign in**. There is no public admin registration or role-grant flow.
-8. Use **Administrator sign in** to import only the approved CSV fields (`full_name`, `matriculation_number`), preview it, and explicitly commit. Future students are added through this same workflow; Student IDs are not included in the CSV. During individual account provisioning, the administrator enters a Student ID as the temporary password; the student changes it and verifies a personal email before portal or voting access.
-9. Configure and verify the election schedule, positions, candidates, and administrator roles before opening voting. Results remain hidden until an administrator closes and explicitly publishes them.
+7. If no administrator exists, create an operator-controlled Auth user through **Authentication → Users** in the Supabase Dashboard, confirm its email, and copy its Auth UUID. In the trusted SQL Editor, grant the role:
+   ```sql
+   insert into public.admin_roles (user_id, role)
+   values ('<BOOTSTRAP_AUTH_USER_UUID>'::uuid, 'admin');
+   ```
+   Use **Administrator sign in** at `/admin-login`. Never grant an admin role through client code or expose the service-role key. Remove this temporary role only after the first listed student's administrator access has been verified.
+8. In **Admin → Students**, upload the private roster CSV generated from the supplied PDF. It must contain only `full_name` and `matriculation_number`; preview it and confirm the expected 12 records before importing. The roster file is deliberately not committed to this repository because it contains student personal information.
+9. Provision each imported student separately from the student record. Enter their Student ID as the temporary password, then have them sign in with their matriculation number and Student ID. At first sign-in they must create a private password and add a personal email; the portal and ballot stay locked until that email is verified with the six-digit code.
+10. After the first listed student has completed password setup and verified their personal email, run this guarded insert in the trusted SQL Editor, replacing the placeholder with that student's matriculation number:
+   ```sql
+   insert into public.admin_roles (user_id, role)
+   select s.auth_user_id, 'admin'
+   from public.authorized_students s
+   join auth.users u on u.id = s.auth_user_id
+   where s.matriculation_number = '<FIRST_LISTED_STUDENT_MATRICULATION_NUMBER>'
+     and s.auth_user_id is not null
+     and s.eligible
+     and s.account_status = 'verified'
+     and not s.password_setup_required
+     and not s.email_setup_required
+     and u.email_confirmed_at is not null
+     and lower(u.email) not like '%@login.invalid'
+   on conflict (user_id) do nothing;
+   ```
+   Confirm exactly one row was inserted (or independently verify the role if it already existed). If no row is inserted, stop and resolve the student's account setup; do not bypass the guard. Verify they can reach `/admin`, then remove the bootstrap administrator role using its UUID:
+   ```sql
+   delete from public.admin_roles
+   where user_id = '<BOOTSTRAP_AUTH_USER_UUID>'::uuid;
+   ```
+   Keep at least one trusted administrator at all times. Do not promote an account while password or email setup is pending.
+11. Add future students in **Admin → Students** with CSV headers `full_name` and `matriculation_number`. For each newly imported eligible student, use the individual provisioning control; never include Student IDs in CSV files.
+12. Configure and verify the election schedule, positions, candidates, and administrator roles before opening voting. Results remain hidden until an administrator closes and explicitly publishes them.
 
 A student promoted to administrator must first be imported, provisioned, complete password setup, and verify a recovery email. A trusted database operator can then add that linked Auth UUID to `admin_roles`; the student portal shows the administration link only when `is_admin()` authorizes the session, and all `/admin` routes independently enforce the server-side role check.
+
+The temporary Student ID is present in the supplied PDF, so anyone who obtains that list could claim an unactivated account during its 24-hour activation window. Keep the PDF private and provision accounts only through the trusted administrator UI. Random, privately delivered activation codes are safer for a high-stakes election. If an activation expires or is interrupted, contact a trusted operator; this app does not yet provide self-service activation recovery or code reissue.
 
 Do not grant the service-role key to browser code or expose identity fields through public queries.
 

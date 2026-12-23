@@ -41,7 +41,7 @@ export function ResetPasswordForm() {
         <input required minLength={12} maxLength={128} type="password" autoComplete="new-password" value={confirmation} onChange={(event) => setConfirmation(event.target.value)} className="h-13 w-full border border-navy/15 px-4 text-sm outline-none focus:border-cobalt" />
       </label>
       {error && <p role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</p>}
-      <button disabled={loading} className="h-12 w-full bg-cobalt text-sm font-bold text-white disabled:opacity-60">
+      <button disabled={loading} className="action-primary h-12 w-full text-sm font-bold disabled:opacity-60">
         {loading ? "Updating…" : "Update password"}
       </button>
     </form>

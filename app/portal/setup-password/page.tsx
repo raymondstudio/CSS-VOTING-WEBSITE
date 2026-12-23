@@ -86,7 +86,7 @@ export default function SetupPasswordPage() {
             />
           </label>
           {error && <p role="alert" className="border-l-2 border-red bg-red/8 px-4 py-3 text-sm text-navy">{error}</p>}
-          <button disabled={loading} className="h-13 w-full bg-cobalt text-sm font-bold text-white disabled:opacity-60">
+          <button disabled={loading} className="action-primary h-13 w-full text-sm font-bold disabled:opacity-60">
             {loading ? "Securing account…" : "Save and send verification code"}
           </button>
         </form>

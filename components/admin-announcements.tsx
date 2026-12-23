@@ -107,7 +107,7 @@ export function AdminAnnouncements({
             Visible when its publication time is reached
           </label>
           <div className="flex gap-3 md:col-span-2">
-            <button disabled={pending} className="h-11 bg-cobalt px-5 text-sm font-bold text-white disabled:opacity-50">{editing ? "Save changes" : "Create notice"}</button>
+            <button disabled={pending} className="action-primary h-11 px-5 text-sm font-bold disabled:opacity-50">{editing ? "Save changes" : "Create notice"}</button>
             {editing && <button type="button" onClick={() => setEditing(null)} className="h-11 border border-navy/15 px-4 text-sm font-bold text-navy">Cancel</button>}
           </div>
         </form>

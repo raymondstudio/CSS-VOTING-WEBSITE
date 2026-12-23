@@ -74,7 +74,7 @@ export default async function PortalPage({
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">Welcome, {student.full_name}</h1>
         </div>
         {canVote && (
-          <Link href="/portal/ballot" className="inline-flex h-12 items-center gap-3 bg-cobalt px-5 text-sm font-bold text-white">
+          <Link href="/portal/ballot" className="action-primary inline-flex h-12 items-center gap-3 px-5 text-sm font-bold">
             {savedSelections ? "Continue voting" : "Start voting"} <ArrowRight className="size-4" />
           </Link>
         )}
@@ -100,7 +100,7 @@ export default async function PortalPage({
                       : `Voting is ${election.status.replaceAll("_", " ")}.`}
                   </p>
                 </div>
-                <span className="shrink-0 border border-brass/40 px-3 py-2 text-xs font-bold text-brass">{election.status.replaceAll("_", " ")}</span>
+                <span className="shrink-0 border border-gold/60 bg-gold/10 px-3 py-2 text-xs font-bold text-gold">{election.status.replaceAll("_", " ")}</span>
               </div>
               {election.status === "open" && (
                 <div className="mt-8 border-t border-white/10 pt-7">
@@ -123,7 +123,7 @@ export default async function PortalPage({
             <span className="mb-1 text-sm text-navy/45">of {activePositions} positions</span>
           </div>
           <div className="mt-5 h-1.5 bg-navy/8">
-            <div className="h-full bg-cobalt" style={{ width: `${activePositions ? Math.min(100, (savedSelections / activePositions) * 100) : 0}%` }} />
+            <div className="h-full bg-gold" style={{ width: `${activePositions ? Math.min(100, (savedSelections / activePositions) * 100) : 0}%` }} />
           </div>
           <p className="mt-5 text-sm leading-6 text-navy/55">
             {submitted ? "Your ballot has been submitted." : savedSelections ? "Your draft is saved privately." : "No draft selections have been saved."}
@@ -160,7 +160,7 @@ export default async function PortalPage({
         <section className="border border-navy/10 bg-white p-6">
           <h2 className="font-semibold text-navy">Voting eligibility</h2>
           <p className="mt-4 text-sm text-navy/55">
-            <span className={`mr-2 inline-block size-2 rounded-full ${eligible ? "bg-[#4f9a72]" : "bg-brass"}`} />
+            <span className={`mr-2 inline-block size-2 rounded-full ${eligible ? "bg-[#4f9a72]" : "bg-gold"}`} />
             {eligible ? "Eligible student" : "Not currently eligible"}
           </p>
           <Link href="/portal/settings" className="mt-5 inline-flex text-sm font-bold text-cobalt">Account details <ArrowRight className="ml-1 size-4" /></Link>

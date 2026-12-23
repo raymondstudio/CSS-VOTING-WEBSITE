@@ -100,7 +100,7 @@ export function BallotForm({
           </div>
         </div>
         {error && <p role="alert" className="mt-4 text-sm text-red">{error}</p>}
-        <button type="button" disabled={!complete || pending} onClick={submit} className="mt-6 h-13 bg-cobalt px-6 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled={!complete || pending} onClick={submit} className="action-primary mt-6 h-13 px-6 text-sm font-bold disabled:cursor-not-allowed disabled:opacity-50">
           {pending ? "Submitting…" : "Submit my ballot"}
         </button>
       </main>
@@ -113,7 +113,7 @@ export function BallotForm({
         {positions.map((item, index) => (
           <button key={item.id} type="button" onClick={() => setPositionIndex(index)} className="flex-1 text-left">
             <div className="h-1 bg-navy/10">
-              <div className={`h-full transition-all ${selections[item.id] ? "w-full bg-cobalt" : index === positionIndex ? "w-1/2 bg-cobalt" : "w-0"}`} />
+              <div className={`h-full transition-all ${selections[item.id] ? "w-full bg-gold" : index === positionIndex ? "w-1/2 bg-gold" : "w-0"}`} />
             </div>
             <p className={`mt-2 text-xs ${selections[item.id] ? "font-bold text-cobalt" : "text-navy/45"}`}>{item.title}</p>
           </button>
@@ -130,7 +130,7 @@ export function BallotForm({
         {position.candidates.map((candidate) => {
           const selected = selections[position.id] === candidate.id;
           return (
-            <article key={candidate.id} className={`border bg-white transition ${selected ? "border-cobalt shadow-[0_0_0_1px_#4263eb]" : "border-navy/10"}`}>
+            <article key={candidate.id} className={`border bg-white transition ${selected ? "border-gold shadow-[0_0_0_2px_#f7c948]" : "border-navy/10"}`}>
               <div className="flex items-start gap-5 p-6">
                 <div className="grid size-16 shrink-0 place-items-center bg-navy text-lg font-semibold text-white">
                   {candidate.full_name.split(/\s+/).slice(0, 2).map((part) => part[0]).join("").toUpperCase()}
@@ -147,7 +147,7 @@ export function BallotForm({
                   type="button"
                   disabled={pending}
                   onClick={() => choose(candidate.id)}
-                  className={`mt-5 flex h-11 w-full items-center justify-center gap-2 border text-sm font-bold transition ${selected ? "border-cobalt bg-cobalt text-white" : "border-navy/15 text-navy hover:border-cobalt hover:text-cobalt"}`}
+                  className={`mt-5 flex h-11 w-full items-center justify-center gap-2 border text-sm font-bold transition ${selected ? "border-gold bg-gold text-navy" : "border-navy/15 text-navy hover:border-gold hover:bg-gold-soft"}`}
                 >
                   {selected ? <><Check className="size-4" /> Selection saved</> : "Select candidate"}
                 </button>

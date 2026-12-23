@@ -40,19 +40,19 @@ export default async function Home() {
         <div className="relative mx-auto grid min-h-[620px] max-w-[1440px] items-center px-5 py-16 sm:px-8 lg:grid-cols-[1.18fr_.82fr] lg:px-12">
           <div className="max-w-3xl">
             <div className="mb-8 flex items-center gap-3">
-              <span className="h-px w-10 bg-brass" />
+              <span className="h-px w-10 bg-gold" />
               <span className="text-xs font-bold uppercase tracking-[0.22em] text-white/70">{election?.title ?? "Departmental Election"}</span>
             </div>
             <h1 className="display-title max-w-4xl font-semibold">
               Your Vote.<br />
-              <span className="text-white/48">Your Voice.</span><br />
+              <span className="text-gold">Your Voice.</span><br />
               Your Future.
             </h1>
             <p className="mt-8 max-w-xl text-lg leading-8 text-white/68">
               Take part in choosing the student representatives who will lead the Cyber Security Department forward.
             </p>
             <div className="mt-10 flex flex-col gap-3 sm:flex-row">
-              <Link href="/login" className="inline-flex h-13 items-center justify-center gap-3 bg-cobalt px-6 text-sm font-bold text-white transition hover:bg-[#3557de]">
+              <Link href="/login" className="action-primary inline-flex h-13 items-center justify-center gap-3 px-6 text-sm font-bold">
                 Sign in to vote <ArrowRight className="size-4" />
               </Link>
               <Link href="#how-to-vote" className="inline-flex h-13 items-center justify-center gap-3 border border-white/20 px-6 text-sm font-bold text-white transition hover:bg-white/8">
@@ -63,16 +63,16 @@ export default async function Home() {
 
           <div className="mt-14 hidden justify-end lg:flex">
             <div className="relative w-[410px] border border-white/12 bg-white/[0.035] p-5">
-              <div className="absolute -left-5 -top-5 size-10 border-l border-t border-brass" />
+              <div className="absolute -left-5 -top-5 size-10 border-l border-t border-gold" />
               <div className="border border-white/10 bg-navy p-7">
                 <div className="flex items-center justify-between border-b border-white/10 pb-5">
                   <span className="text-xs font-bold uppercase tracking-[0.18em] text-white/50">Official ballot</span>
-                  <LockKeyhole className="size-5 text-brass" />
+                  <LockKeyhole className="size-5 text-gold" />
                 </div>
                 <div className="py-7">
                   <span className="text-xs text-white/45">Election status</span>
                   <div className="mt-2 flex items-center gap-2 text-xl font-semibold">
-                    <span className="size-2 rounded-full bg-brass" />
+                    <span className="size-2 rounded-full bg-gold" />
                     {election?.status.replaceAll("_", " ") ?? "Not configured"}
                   </div>
                 </div>

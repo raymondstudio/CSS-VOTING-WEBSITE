@@ -32,7 +32,7 @@ export function StartBallotButton({ electionId }: { electionId: string }) {
         type="button"
         onClick={handleStart}
         disabled={pending}
-        className="inline-flex h-12 items-center gap-3 bg-cobalt px-5 text-sm font-bold text-white disabled:opacity-60"
+        className="action-primary inline-flex h-12 items-center gap-3 px-5 text-sm font-bold disabled:opacity-60"
       >
         {pending ? "Starting ballot…" : "Start my ballot"} <ArrowRight className="size-4" />
       </button>

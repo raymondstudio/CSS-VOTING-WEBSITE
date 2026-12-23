@@ -82,7 +82,7 @@ export function EmailSetupForm({ initialEmail }: { initialEmail: string }) {
             className="h-13 w-full border border-navy/15 px-4 text-sm outline-none focus:border-cobalt"
           />
         </label>
-        <button disabled={loading} className="h-12 w-full border border-cobalt text-sm font-bold text-cobalt disabled:opacity-60">
+        <button disabled={loading} className="h-12 w-full border border-gold bg-gold-soft text-sm font-bold text-navy transition hover:bg-gold/40 disabled:opacity-60">
           {loading ? "Sending…" : sentTo ? "Send or resend verification code" : "Send verification code"}
         </button>
       </form>
@@ -105,7 +105,7 @@ export function EmailSetupForm({ initialEmail }: { initialEmail: string }) {
               className="h-13 w-full border border-navy/15 px-4 text-center font-mono text-lg tracking-[0.3em] outline-none focus:border-cobalt"
             />
           </label>
-          <button disabled={loading} className="h-12 w-full bg-cobalt text-sm font-bold text-white disabled:opacity-60">
+          <button disabled={loading} className="action-primary h-12 w-full text-sm font-bold disabled:opacity-60">
             {loading ? "Verifying…" : "Verify email"}
           </button>
         </form>

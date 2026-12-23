@@ -33,7 +33,7 @@ export default async function BallotPage() {
     return (
       <main className="px-5 py-10 sm:px-8 lg:px-10">
         <h1 className="text-3xl font-semibold text-navy">My ballot</h1>
-        <p className="mt-4 max-w-xl border-l-2 border-brass bg-white p-5 text-sm leading-6 text-navy/60">
+        <p className="mt-4 max-w-xl border-l-2 border-gold bg-gold-soft p-5 text-sm leading-6 text-navy/80">
           Your student record is not currently eligible for this election. Contact an election administrator if you believe this is incorrect.
         </p>
       </main>
@@ -50,7 +50,7 @@ export default async function BallotPage() {
           <p className="mt-4 text-sm leading-6 text-navy/55">
             Your participation is recorded separately from your selections. This account cannot submit another ballot for this election.
           </p>
-          <Link href="/portal" className="mt-8 inline-flex h-12 items-center bg-cobalt px-5 text-sm font-bold text-white">Return to overview</Link>
+          <Link href="/portal" className="action-primary mt-8 inline-flex h-12 items-center px-5 text-sm font-bold">Return to overview</Link>
         </section>
       </main>
     );

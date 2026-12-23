@@ -10,7 +10,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   await requireAdmin();
 
   return (
-    <div className="min-h-screen bg-[#eef0f3] md:grid md:grid-cols-[250px_1fr]">
+    <div className="min-h-screen bg-[#f0eee7] md:grid md:grid-cols-[250px_1fr]">
       <aside className="bg-navy px-5 py-5 text-white md:min-h-screen">
         <DepartmentBrand inverse />
         <nav className="mt-10 space-y-1" aria-label="Administration navigation">
@@ -21,7 +21,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             ["/admin/students", "Students", Users],
             ["/admin/announcements", "Announcements", Megaphone],
           ].map(([href, label, Icon]) => (
-            <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 hover:bg-white/8 hover:text-white">
+            <Link key={String(href)} href={String(href)} className="flex h-11 items-center gap-3 px-3 text-sm text-white/60 transition hover:bg-gold/10 hover:text-gold">
               <Icon className="size-4" /> {String(label)}
             </Link>
           ))}
@@ -30,7 +30,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <ChevronLeft className="size-4" /> Public site
         </Link>
         <form action={signOutAdmin} className="mt-3">
-          <button type="submit" className="flex h-11 items-center gap-2 px-3 text-sm text-white/50">
+          <button type="submit" className="flex h-11 items-center gap-2 px-3 text-sm text-white/60 transition hover:text-gold">
             <LogOut className="size-4" /> Sign out
           </button>
         </form>
