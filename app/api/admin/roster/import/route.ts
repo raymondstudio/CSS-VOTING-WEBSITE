@@ -1,6 +1,13 @@
+import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
 import { isSameOriginRequest } from "@/lib/csrf";
-import { MAX_ROSTER_BYTES, MAX_ROSTER_ROWS, parseStudentRoster } from "@/lib/roster-import";
+import {
+  MAX_ROSTER_BYTES,
+  MAX_ROSTER_ROWS,
+  parseMappedStudentRoster,
+  type RosterColumnMapping,
+  type UpdatePolicy,
+} from "@/lib/roster-import";
 
 export async function POST(request: Request) {
   try {
@@ -8,7 +15,9 @@ export async function POST(request: Request) {
       return Response.json({ error: "Request origin is not allowed." }, { status: 403 });
     }
     const context = await getAdminContext();
-    if (!context) return Response.json({ error: "Administrator access is required." }, { status: 403 });
+    if (!context || !canPerformAdminAction(context.adminProfile, "manage_students")) {
+      return Response.json({ error: "Student management permission is required." }, { status: 403 });
+    }
 
     let form: FormData;
     try {
@@ -31,25 +40,60 @@ export async function POST(request: Request) {
       return Response.json({ error: "CSV must use UTF-8 encoding." }, { status: 400 });
     }
 
-    const roster = parseStudentRoster(csv);
-    if (roster.errors.length) {
-      return Response.json({ error: roster.errors[0], errors: roster.errors.slice(0, 100) }, { status: 422 });
-    }
-    if (!roster.rows.length || roster.rows.length > MAX_ROSTER_ROWS) {
-      return Response.json({ error: "Roster size is outside the permitted range." }, { status: 422 });
+    let mapping: Partial<RosterColumnMapping> | undefined;
+    const rawMapping = form.get("mapping");
+    if (typeof rawMapping === "string" && rawMapping.trim()) {
+      try {
+        mapping = JSON.parse(rawMapping) as Partial<RosterColumnMapping>;
+      } catch {
+        return Response.json({ error: "Column mapping JSON is invalid." }, { status: 400 });
+      }
     }
 
-    const updateExistingNames = form.get("update_existing_names") === "true";
-    const { data, error } = await context.supabase.rpc("import_authorized_students", {
-      p_students: roster.rows,
-      p_update_existing_names: updateExistingNames,
+    const rawPolicy = String(form.get("update_policy") ?? (form.get("update_existing_names") === "true" ? "update_safe" : "skip"));
+    const updatePolicy: UpdatePolicy =
+      rawPolicy === "fill_empty" || rawPolicy === "update_safe" ? rawPolicy : "skip";
+
+    const parsed = parseMappedStudentRoster(csv, mapping);
+    if (parsed.errors.length) {
+      return Response.json({ error: parsed.errors[0], errors: parsed.errors.slice(0, 100) }, { status: 422 });
+    }
+    if (!parsed.rows.length || parsed.rows.length > MAX_ROSTER_ROWS) {
+      return Response.json({ error: "No valid student records found to import." }, { status: 422 });
+    }
+
+    const payload = parsed.rows.map((r) => ({
+      full_name: r.full_name,
+      matriculation_number: r.matriculation_number,
+      student_id_number: r.student_id_number,
+      department: r.department,
+      level: r.level,
+    }));
+
+    const { data, error } = await context.supabase.rpc("bulk_import_students", {
+      p_students: payload,
+      p_update_policy: updatePolicy,
     });
     if (error) {
-      console.error("Roster import RPC failed.", error.message);
-      return Response.json({ error: "Roster could not be imported. No partial import was committed." }, { status: 422 });
+      console.error("Bulk roster import RPC failed.", error.message);
+      return Response.json({ error: `Roster could not be imported: ${error.message}` }, { status: 422 });
     }
 
-    return Response.json({ success: true, counts: data?.[0] ?? null });
+    const summary = data?.[0] ?? null;
+    const dbRejected = Array.isArray(summary?.details) ? summary.details : [];
+
+    return Response.json({
+      success: true,
+      counts: {
+        records_received: summary?.records_received ?? payload.length,
+        inserted: summary?.inserted ?? 0,
+        updated: summary?.updated ?? 0,
+        skipped: summary?.skipped ?? 0,
+        rejected: (summary?.rejected ?? 0) + parsed.rejected.length,
+      },
+      parseRejected: parsed.rejected.slice(0, 500),
+      dbRejected,
+    });
   } catch (error) {
     console.error("Roster import failed.", error instanceof Error ? error.message : "Unknown server error");
     return Response.json({ error: "Roster import is temporarily unavailable." }, { status: 500 });

@@ -1,8 +1,8 @@
 import { AdminCandidates } from "@/components/admin-candidates";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export default async function CandidatesPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPermission("manage_candidates");
   const [electionsResult, positionsResult, candidatesResult] = await Promise.all([
     supabase.from("elections").select("id, title, status").order("created_at", { ascending: false }),
     supabase.from("positions").select("id, election_id, title, active").order("sort_order"),

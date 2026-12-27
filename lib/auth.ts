@@ -2,6 +2,22 @@ import "server-only";
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import {
+  type AdminPermission,
+  type AdminPermissions,
+  type AdminRole,
+  canPerformAdminAction,
+  DEFAULT_REGULAR_ADMIN_PERMISSIONS,
+  normalizePermissions,
+} from "@/lib/admin-permissions";
+
+export type AdminProfile = {
+  userId: string;
+  role: AdminRole;
+  displayName: string | null;
+  permissions: AdminPermissions;
+  isSuperAdmin: boolean;
+};
 
 export async function getCurrentUserContext() {
   const supabase = await createClient();
@@ -44,7 +60,35 @@ export async function getAdminContext() {
   ) {
     return null;
   }
-  return context;
+
+  let profile: AdminProfile = {
+    userId: context.user.id,
+    role: "admin",
+    displayName: null,
+    permissions: DEFAULT_REGULAR_ADMIN_PERMISSIONS,
+    isSuperAdmin: false,
+  };
+
+  const { data: profileRows, error: profileError } = await context.supabase.rpc("get_admin_profile");
+  if (!profileError && Array.isArray(profileRows) && profileRows[0]) {
+    const row = profileRows[0] as {
+      user_id: string;
+      role: string;
+      display_name: string | null;
+      permissions: unknown;
+      is_super_admin: boolean;
+    };
+    const role: AdminRole = row.role === "super_admin" ? "super_admin" : "admin";
+    profile = {
+      userId: row.user_id,
+      role,
+      displayName: row.display_name,
+      permissions: normalizePermissions(row.permissions),
+      isSuperAdmin: Boolean(row.is_super_admin) || role === "super_admin",
+    };
+  }
+
+  return { ...context, adminProfile: profile };
 }
 
 export async function requireStudent(
@@ -64,5 +108,21 @@ export async function requireStudent(
 export async function requireAdmin() {
   const context = await getAdminContext();
   if (!context) redirect("/admin-login");
+  return context;
+}
+
+export async function requireAdminPermission(permission: AdminPermission) {
+  const context = await requireAdmin();
+  if (!canPerformAdminAction(context.adminProfile, permission)) {
+    redirect("/admin");
+  }
+  return context;
+}
+
+export async function requireSuperAdmin() {
+  const context = await requireAdmin();
+  if (!context.adminProfile.isSuperAdmin) {
+    redirect("/admin");
+  }
   return context;
 }

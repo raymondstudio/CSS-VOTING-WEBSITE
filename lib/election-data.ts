@@ -12,7 +12,9 @@ export type PublicCandidate = {
 export type PublicPosition = {
   id: string;
   title: string;
+  description?: string | null;
   sort_order: number;
+  max_selections?: number;
   candidates: PublicCandidate[];
 };
 
@@ -24,6 +26,7 @@ export type ElectionOverview =
       election: {
         id: string;
         title: string;
+        description?: string | null;
         status: string;
         starts_at: string;
         ends_at: string;
@@ -40,7 +43,9 @@ export async function getElectionOverview(): Promise<ElectionOverview> {
   const supabase = await createClient();
   const { data: election, error: electionError } = await supabase
     .from("elections")
-    .select("id, title, status, starts_at, ends_at, results_visible")
+    .select("id, title, description, status, starts_at, ends_at, results_visible")
+    .eq("is_visible", true)
+    .not("status", "in", "(draft,archived)")
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -53,7 +58,7 @@ export async function getElectionOverview(): Promise<ElectionOverview> {
 
   const { data: positions, error: positionsError } = await supabase
     .from("positions")
-    .select("id, title, sort_order")
+    .select("id, title, description, sort_order, max_selections")
     .eq("election_id", election.id)
     .eq("active", true)
     .order("sort_order");
@@ -81,6 +86,7 @@ export async function getElectionOverview(): Promise<ElectionOverview> {
     election,
     positions: (positions ?? []).map((position) => ({
       ...position,
+      max_selections: position.max_selections ?? 1,
       candidates: (candidates ?? []).filter((candidate) => candidate.position_id === position.id),
     })),
   };
@@ -92,6 +98,8 @@ export type PublishedResult = {
   candidate_id: string;
   candidate_name: string;
   portrait_url: string | null;
+  raw_vote_count?: number;
+  correction_delta?: number;
   vote_count: number;
   total_position_votes: number;
   vote_percentage: number;
@@ -108,6 +116,7 @@ export async function getVisibleElectionResults() {
     .select("id, title")
     .eq("status", "results_published")
     .eq("results_visible", true)
+    .eq("is_visible", true)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();

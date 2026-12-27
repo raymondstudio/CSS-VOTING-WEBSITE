@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
 import { isSameOriginRequest } from "@/lib/csrf";
 
@@ -33,7 +34,9 @@ export async function POST(request: Request) {
     }
 
     const context = await getAdminContext();
-    if (!context) return Response.json({ error: "Administrator access is required." }, { status: 403 });
+    if (!context || !canPerformAdminAction(context.adminProfile, "manage_candidates")) {
+      return Response.json({ error: "Candidate management permission is required." }, { status: 403 });
+    }
 
     const contentLength = Number(request.headers.get("content-length"));
     if (Number.isFinite(contentLength) && contentLength > maxRequestSize) {

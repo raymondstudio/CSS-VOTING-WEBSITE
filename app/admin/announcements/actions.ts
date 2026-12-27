@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -42,7 +43,9 @@ export async function saveAnnouncement(input: AnnouncementInput) {
   }
 
   const context = await getAdminContext();
-  if (!context) return { error: "Administrator access is required." };
+  if (!context || !canPerformAdminAction(context.adminProfile, "manage_announcements")) {
+    return { error: "Announcement management permission is required." };
+  }
   const values = {
     election_id: input.electionId || null,
     title: input.title.trim(),

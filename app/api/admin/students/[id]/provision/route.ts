@@ -1,3 +1,4 @@
+import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
 import { isSameOriginRequest } from "@/lib/csrf";
 import { authAliasForStudent, hashActivationCode } from "@/lib/student-auth";
@@ -15,7 +16,9 @@ export async function POST(
     }
 
     const context = await getAdminContext();
-    if (!context) return Response.json({ error: "Administrator access is required." }, { status: 403 });
+    if (!context || !canPerformAdminAction(context.adminProfile, "manage_students")) {
+      return Response.json({ error: "Student management permission is required." }, { status: 403 });
+    }
 
     const { id } = await params;
     if (!uuidPattern.test(id)) {

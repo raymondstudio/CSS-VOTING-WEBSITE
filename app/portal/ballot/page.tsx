@@ -95,9 +95,12 @@ export default async function BallotPage() {
     .eq("ballot_id", draft.id);
   if (selectionsError) throw new Error(`Unable to load draft selections: ${selectionsError.message}`);
 
-  const initialSelections = Object.fromEntries(
-    (selections ?? []).map((selection) => [selection.position_id, selection.candidate_id]),
-  );
+  const initialSelections: Record<string, string[]> = {};
+  for (const selection of selections ?? []) {
+    const existing = initialSelections[selection.position_id] ?? [];
+    existing.push(selection.candidate_id);
+    initialSelections[selection.position_id] = existing;
+  }
 
   return (
     <>

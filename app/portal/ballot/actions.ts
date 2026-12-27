@@ -27,6 +27,7 @@ export async function saveDraftSelection(
   ballotId: string,
   positionId: string,
   candidateId: string,
+  maxSelections = 1,
 ) {
   if (![electionId, ballotId, positionId, candidateId].every((id) => uuidPattern.test(id))) {
     return { error: unavailableMessage };
@@ -36,23 +37,69 @@ export async function saveDraftSelection(
     return { error: "Sign in and complete account setup before voting." };
   }
 
-  const { error } = await context.supabase
-    .from("draft_selections")
-    .upsert(
-      {
-        ballot_id: ballotId,
-        election_id: electionId,
-        position_id: positionId,
-        candidate_id: candidateId,
-      },
-      { onConflict: "ballot_id,position_id" },
-    );
+  if (maxSelections <= 1) {
+    // Single-select: replace previous selection for this position.
+    const { error: deleteError } = await context.supabase
+      .from("draft_selections")
+      .delete()
+      .eq("ballot_id", ballotId)
+      .eq("position_id", positionId);
+    if (deleteError) {
+      console.error("Draft selection clear failed.", deleteError.message);
+      return { error: unavailableMessage };
+    }
+    const { error } = await context.supabase.from("draft_selections").insert({
+      ballot_id: ballotId,
+      election_id: electionId,
+      position_id: positionId,
+      candidate_id: candidateId,
+    });
+    if (error) {
+      console.error("Draft selection insert failed.", error.message);
+      return { error: unavailableMessage };
+    }
+    return { success: true, action: "selected" as const };
+  }
 
-  if (error) {
-    console.error("Draft selection update failed.", error.message);
+  // Multi-select: toggle candidate selection while DB trigger enforces max_selections.
+  const { data: existing, error: lookupError } = await context.supabase
+    .from("draft_selections")
+    .select("candidate_id")
+    .eq("ballot_id", ballotId)
+    .eq("position_id", positionId)
+    .eq("candidate_id", candidateId)
+    .maybeSingle();
+
+  if (lookupError) {
+    console.error("Draft selection lookup failed.", lookupError.message);
     return { error: unavailableMessage };
   }
-  return { success: true };
+
+  if (existing) {
+    const { error: removeError } = await context.supabase
+      .from("draft_selections")
+      .delete()
+      .eq("ballot_id", ballotId)
+      .eq("position_id", positionId)
+      .eq("candidate_id", candidateId);
+    if (removeError) {
+      console.error("Draft selection removal failed.", removeError.message);
+      return { error: unavailableMessage };
+    }
+    return { success: true, action: "deselected" as const };
+  }
+
+  const { error: insertError } = await context.supabase.from("draft_selections").insert({
+    ballot_id: ballotId,
+    election_id: electionId,
+    position_id: positionId,
+    candidate_id: candidateId,
+  });
+  if (insertError) {
+    console.error("Draft multi-selection insert failed.", insertError.message);
+    return { error: insertError.message.includes("Maximum of") ? insertError.message : unavailableMessage };
+  }
+  return { success: true, action: "selected" as const };
 }
 
 export async function finalizeBallot(electionId: string) {

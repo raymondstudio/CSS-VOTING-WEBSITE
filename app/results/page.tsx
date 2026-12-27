@@ -79,11 +79,18 @@ async function PublishedResults() {
                       <article key={candidate.candidate_id} className="grid gap-3 px-6 py-5 sm:grid-cols-[1fr_auto] sm:items-center">
                         <div>
                           <h3 className="font-semibold text-navy">{candidate.candidate_name}</h3>
-                          <p className="mt-1 text-sm text-navy/50">{candidate.vote_count.toLocaleString()} votes</p>
+                          <p className="mt-1 text-sm text-navy/50">
+                            {candidate.vote_count.toLocaleString()} official votes
+                            {typeof candidate.correction_delta === "number" && candidate.correction_delta !== 0 ? (
+                              <span className="ml-2 text-xs text-cobalt">
+                                (Raw ballots: {(candidate.raw_vote_count ?? candidate.vote_count - candidate.correction_delta).toLocaleString()}, Approved adjustment: {candidate.correction_delta > 0 ? `+${candidate.correction_delta}` : candidate.correction_delta})
+                              </span>
+                            ) : null}
+                          </p>
                         </div>
                         <div className="flex items-center gap-4 sm:w-56">
                           <div className="h-2 flex-1 bg-navy/8">
-                            <div className="h-full bg-gold" style={{ width: `${candidate.vote_percentage}%` }} />
+                            <div className="h-full bg-gold" style={{ width: `${Math.max(0, Math.min(100, candidate.vote_percentage))}%` }} />
                           </div>
                           <span className="w-16 text-right text-sm font-bold text-navy">{candidate.vote_percentage}%</span>
                         </div>

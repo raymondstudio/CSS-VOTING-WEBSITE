@@ -35,7 +35,8 @@ export function AdminCandidates({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
-  const editable = elections.find((election) => election.id === electionId)?.status === "upcoming";
+  const selectedStatus = elections.find((election) => election.id === electionId)?.status ?? "";
+  const editable = ["draft", "upcoming"].includes(selectedStatus);
   const electionPositions = positions.filter((position) => position.election_id === electionId);
   const electionCandidates = candidates.filter((candidate) => candidate.election_id === electionId);
 

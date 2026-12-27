@@ -1,8 +1,8 @@
 import { AdminAnnouncements } from "@/components/admin-announcements";
-import { requireAdmin } from "@/lib/auth";
+import { requireAdminPermission } from "@/lib/auth";
 
 export default async function AnnouncementsPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPermission("manage_announcements");
   const [electionsResult, announcementsResult] = await Promise.all([
     supabase.from("elections").select("id, title").order("created_at", { ascending: false }),
     supabase.from("announcements").select("id, election_id, title, message, type, published_at, expires_at, visible").order("created_at", { ascending: false }),

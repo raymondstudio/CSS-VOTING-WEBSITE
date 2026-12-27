@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, CircleAlert, Clock3, Users, Vote } from "lucide-react";
+import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { requireAdmin } from "@/lib/auth";
 
 export default async function AdminPage() {
-  const { supabase } = await requireAdmin();
+  const { supabase, adminProfile } = await requireAdmin();
   const { data: election, error: electionError } = await supabase
     .from("elections")
     .select("id, title, status")
@@ -27,12 +28,17 @@ export default async function AdminPage() {
     stats = data?.[0] ?? null;
   }
 
-  const { data: auditLogs, error: auditError } = await supabase
-    .from("audit_logs")
-    .select("id, action, created_at")
-    .order("created_at", { ascending: false })
-    .limit(8);
-  if (auditError) throw new Error(`Unable to load administrator audit history: ${auditError.message}`);
+  const canViewAudit = canPerformAdminAction(adminProfile, "view_audit_logs");
+  let auditLogs: { id: number; action: string; created_at: string }[] = [];
+  if (canViewAudit) {
+    const { data, error: auditError } = await supabase
+      .from("audit_logs")
+      .select("id, action, created_at")
+      .order("created_at", { ascending: false })
+      .limit(8);
+    if (auditError) throw new Error(`Unable to load administrator audit history: ${auditError.message}`);
+    auditLogs = data ?? [];
+  }
 
   const metrics = [
     ["Election status", stats?.election_status.replaceAll("_", " ") ?? "No election", Clock3],
@@ -42,6 +48,16 @@ export default async function AdminPage() {
     ["Turnout", stats ? `${stats.turnout_percentage}%` : "—", CircleAlert],
   ] as const;
 
+  const modules = [
+    { href: "/admin/elections", label: "Elections & positions", show: canPerformAdminAction(adminProfile, "manage_elections") },
+    { href: "/admin/candidates", label: "Candidates", show: canPerformAdminAction(adminProfile, "manage_candidates") },
+    { href: "/admin/students", label: "Students & bulk CSV import", show: canPerformAdminAction(adminProfile, "manage_students") },
+    { href: "/admin/announcements", label: "Public notices", show: canPerformAdminAction(adminProfile, "manage_announcements") },
+    { href: "/admin/results", label: "Results & corrections", show: canPerformAdminAction(adminProfile, "view_results") },
+    { href: "/admin/audit", label: "Audit trail", show: canViewAudit },
+    { href: "/admin/admins", label: "Admin roles & permissions", show: adminProfile.isSuperAdmin },
+  ].filter((m) => m.show);
+
   return (
     <main className="px-5 py-8 sm:px-8 lg:px-10">
       <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
@@ -50,9 +66,11 @@ export default async function AdminPage() {
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-navy">Election monitoring</h1>
           {election && <p className="mt-2 text-sm text-navy/50">{election.title}</p>}
         </div>
-        <Link href="/admin/elections" className="action-primary inline-flex h-12 items-center gap-2 px-5 text-sm font-bold">
-          Manage election <ArrowRight className="size-4" />
-        </Link>
+        {canPerformAdminAction(adminProfile, "manage_elections") && (
+          <Link href="/admin/elections" className="action-primary inline-flex h-12 items-center gap-2 px-5 text-sm font-bold">
+            Manage elections <ArrowRight className="size-4" />
+          </Link>
+        )}
       </div>
 
       <div className="mt-8 grid gap-px border border-navy/10 bg-navy/10 sm:grid-cols-2 xl:grid-cols-5">
@@ -69,22 +87,19 @@ export default async function AdminPage() {
         <section className="border border-navy/10 bg-white p-6">
           <h2 className="font-semibold text-navy">Administration modules</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            {[
-              ["/admin/elections", "Election schedule and state"],
-              ["/admin/candidates", "Candidates and positions"],
-              ["/admin/students", "Roster and eligibility"],
-              ["/admin/announcements", "Public notices"],
-            ].map(([href, label]) => (
+            {modules.map(({ href, label }) => (
               <Link key={href} href={href} className="flex h-12 items-center justify-between border border-navy/10 px-4 text-sm font-semibold text-navy hover:border-cobalt">
                 {label} <ArrowRight className="size-4 text-navy/35" />
               </Link>
             ))}
           </div>
-          <p className="mt-5 text-xs leading-5 text-navy/45">Administrative changes require a verified admin role and are recorded in the database audit log.</p>
+          <p className="mt-5 text-xs leading-5 text-navy/45">Administrative changes require a verified role and matching permission, and are recorded in the append-only database audit log.</p>
         </section>
         <section className="border border-navy/10 bg-white p-6">
           <h2 className="font-semibold text-navy">Recent audit events</h2>
-          {auditLogs?.length ? (
+          {!canViewAudit ? (
+            <p className="mt-4 text-sm text-navy/55">Your role does not include audit log access.</p>
+          ) : auditLogs.length ? (
             <div className="mt-4 divide-y divide-navy/8">
               {auditLogs.map((entry) => (
                 <div key={entry.id} className="py-3 first:pt-0">
