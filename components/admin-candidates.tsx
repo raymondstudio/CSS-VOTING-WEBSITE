@@ -1,6 +1,7 @@
 "use client";
 
 import { type FormEvent, useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { setCandidateDisqualified } from "@/app/admin/candidates/actions";
 
@@ -108,6 +109,15 @@ export function AdminCandidates({
                 {electionPositions.map((position) => <option key={position.id} value={position.id}>{position.title}{position.active ? "" : " (inactive)"}</option>)}
               </select>
             </label>
+            {!electionPositions.length && (
+              <p className="text-sm leading-6 text-navy/55 md:col-span-2">
+                This election has no positions yet.{" "}
+                <Link href="/admin/elections" className="font-bold text-cobalt underline">
+                  Add positions in election management
+                </Link>
+                ; they will then appear in this selector.
+              </p>
+            )}
             <label>
               <span className="mb-2 block text-xs font-bold uppercase text-navy/50">Level (optional)</span>
               <input maxLength={80} name="level" defaultValue={editing?.level ?? ""} disabled={!editable} className="h-11 w-full border border-navy/15 px-3 text-sm disabled:bg-ivory" />

@@ -6,7 +6,7 @@ export default async function ElectionsPage() {
   const [{ data: elections, error: electionsError }, { data: positions, error: positionsError }] = await Promise.all([
     supabase
       .from("elections")
-      .select("id, title, status, starts_at, ends_at, resume_at, results_visible")
+      .select("id, title, status, starts_at, ends_at, resume_at, results_visible, is_visible")
       .order("created_at", { ascending: false }),
     supabase
       .from("positions")

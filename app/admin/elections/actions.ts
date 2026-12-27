@@ -25,7 +25,10 @@ async function admin() {
 function refreshElectionPages() {
   revalidatePath("/admin");
   revalidatePath("/admin/elections");
+  revalidatePath("/admin/candidates");
+  revalidatePath("/portal");
   revalidatePath("/");
+  revalidatePath("/results");
 }
 
 export async function createElection(title: string, startsAt: string, endsAt: string) {
@@ -91,6 +94,31 @@ export async function setResultsVisibility(electionId: string, visible: boolean)
   const { error } = await context.supabase.rpc("set_results_visibility", {
     p_election_id: electionId,
     p_visible: visible,
+  });
+  if (error) return { error: error.message };
+  refreshElectionPages();
+  return { success: true };
+}
+
+export async function setElectionVisibility(electionId: string, visible: boolean) {
+  if (!uuidPattern.test(electionId) || typeof visible !== "boolean") {
+    return { error: "Election visibility values are invalid." };
+  }
+  const context = await admin();
+  const { error } = await context.supabase.rpc("set_election_visibility", {
+    p_election_id: electionId,
+    p_visible: visible,
+  });
+  if (error) return { error: error.message };
+  refreshElectionPages();
+  return { success: true };
+}
+
+export async function deleteElection(electionId: string) {
+  if (!uuidPattern.test(electionId)) return { error: "Election ID is invalid." };
+  const context = await admin();
+  const { error } = await context.supabase.rpc("delete_election", {
+    p_election_id: electionId,
   });
   if (error) return { error: error.message };
   refreshElectionPages();

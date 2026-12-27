@@ -1,11 +1,13 @@
 "use client";
 
-import { type FormEvent, useState, useTransition } from "react";
+import { type FormEvent, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import {
   configureElection,
   createElection,
   createPosition,
+  deleteElection,
+  setElectionVisibility,
   setPositionActive,
   setResultsVisibility,
   transitionElection,
@@ -19,6 +21,7 @@ type Election = {
   ends_at: string;
   resume_at: string | null;
   results_visible: boolean;
+  is_visible: boolean;
 };
 
 type Position = {
@@ -52,13 +55,34 @@ export function AdminElections({
   const [newEndsAt, setNewEndsAt] = useState("");
   const [positionTitle, setPositionTitle] = useState("");
   const [resumeAt, setResumeAt] = useState("");
+  const [awaitingElectionId, setAwaitingElectionId] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, startTransition] = useTransition();
   const selected = elections.find((election) => election.id === selectedId);
   const electionPositions = positions.filter((position) => position.election_id === selectedId);
 
-  function act(operation: () => Promise<{ error?: string; success?: boolean }>) {
+  useEffect(() => {
+    const election = elections.find((item) => item.id === selectedId);
+    if (!election) {
+      if (awaitingElectionId === selectedId) return;
+      const firstElection = elections[0];
+      setSelectedId(firstElection?.id ?? "");
+      setTitle(firstElection?.title ?? "");
+      setStartsAt(localDateTime(firstElection?.starts_at));
+      setEndsAt(localDateTime(firstElection?.ends_at));
+      return;
+    }
+    if (awaitingElectionId === election.id) setAwaitingElectionId("");
+    setTitle(election.title);
+    setStartsAt(localDateTime(election.starts_at));
+    setEndsAt(localDateTime(election.ends_at));
+  }, [awaitingElectionId, elections, selectedId]);
+
+  function act(
+    operation: () => Promise<{ error?: string; success?: boolean; electionId?: string }>,
+    successMessage = "Election data saved.",
+  ) {
     setError("");
     setMessage("");
     startTransition(async () => {
@@ -68,7 +92,11 @@ export function AdminElections({
           setError(result.error);
           return;
         }
-        setMessage("Election data saved.");
+        if (result.electionId) {
+          setAwaitingElectionId(result.electionId);
+          setSelectedId(result.electionId);
+        }
+        setMessage(successMessage);
         router.refresh();
       } catch {
         setError("Administrator action failed. Try again or check the audit log.");
@@ -111,7 +139,7 @@ export function AdminElections({
       {message && <p role="status" className="border-l-2 border-[#4f9a72] bg-white px-5 py-4 text-sm text-navy">{message}</p>}
 
       <section className="border border-navy/10 bg-white p-6">
-        <h2 className="text-xl font-semibold text-navy">Create election</h2>
+        <h2 className="text-xl font-semibold text-navy">Add election</h2>
         <p className="mt-2 text-sm leading-6 text-navy/55">A new election starts as Upcoming and cannot accept ballots until an administrator explicitly opens it.</p>
         <form onSubmit={submitNewElection} className="mt-5 grid gap-4 md:grid-cols-4">
           <label className="md:col-span-2">
@@ -126,7 +154,7 @@ export function AdminElections({
             <span className="mb-2 block text-xs font-bold uppercase text-navy/50">Closes</span>
             <input required type="datetime-local" value={newEndsAt} onChange={(event) => setNewEndsAt(event.target.value)} className="h-11 w-full border border-navy/15 px-3 text-sm" />
           </label>
-          <button disabled={pending} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50 md:col-span-4">Create upcoming election</button>
+          <button disabled={pending} className="action-primary h-11 px-4 text-sm font-bold disabled:opacity-50 md:col-span-4">Add election</button>
         </form>
       </section>
 
@@ -145,9 +173,44 @@ export function AdminElections({
           {selected && (
             <>
               <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-y border-navy/10 py-4">
-                <span className="text-xs font-bold uppercase tracking-wide text-navy/50">Current state</span>
-                <span className="border border-gold/50 bg-gold-soft px-3 py-2 text-xs font-bold capitalize text-navy">{selected.status.replaceAll("_", " ")}</span>
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="text-xs font-bold uppercase tracking-wide text-navy/50">Current state</span>
+                  <span className="border border-gold/50 bg-gold-soft px-3 py-2 text-xs font-bold capitalize text-navy">{selected.status.replaceAll("_", " ")}</span>
+                  <span className={`border px-3 py-2 text-xs font-bold ${selected.is_visible ? "border-[#4f9a72]/30 bg-[#4f9a72]/8 text-[#326d4d]" : "border-red/20 bg-red/5 text-red"}`}>
+                    {selected.is_visible ? "Visible to students" : "Hidden from students"}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={pending}
+                    onClick={() => act(
+                      () => setElectionVisibility(selected.id, !selected.is_visible),
+                      selected.is_visible ? "Election hidden. Active voting was closed." : "Election is visible to students.",
+                    )}
+                    className="h-10 border border-navy/15 px-3 text-xs font-bold text-navy disabled:opacity-50"
+                  >
+                    {selected.is_visible ? "Hide election" : "Show election"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={pending || selected.status !== "upcoming"}
+                    onClick={() => {
+                      if (window.confirm(`Permanently delete "${selected.title}"? Only upcoming elections without ballot activity can be deleted.`)) {
+                        act(() => deleteElection(selected.id), "Election deleted.");
+                      }
+                    }}
+                    className="h-10 border border-red/30 px-3 text-xs font-bold text-red disabled:opacity-40"
+                  >
+                    Delete election
+                  </button>
+                </div>
               </div>
+              {!selected.is_visible && selected.status === "closed" && (
+                <p className="mt-4 border-l-2 border-gold bg-gold-soft px-4 py-3 text-sm text-navy/80">
+                  This election is hidden. Since voting had started, it was closed and cannot be reopened.
+                </p>
+              )}
               {selected.status === "upcoming" && (
                 <form onSubmit={submitConfiguration} className="grid gap-4 py-6 md:grid-cols-4">
                   <label className="md:col-span-2">
