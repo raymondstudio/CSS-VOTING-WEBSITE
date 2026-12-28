@@ -98,8 +98,6 @@ export type PublishedResult = {
   candidate_id: string;
   candidate_name: string;
   portrait_url: string | null;
-  raw_vote_count?: number;
-  correction_delta?: number;
   vote_count: number;
   total_position_votes: number;
   vote_percentage: number;

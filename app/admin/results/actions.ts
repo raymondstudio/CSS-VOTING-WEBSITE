@@ -93,3 +93,62 @@ export async function reviewResultCorrection(input: {
   revalidatePath("/results");
   return { success: true };
 }
+
+export async function applyResultAdjustment(input: {
+  electionId: string;
+  positionId: string;
+  candidateId: string;
+  adjustmentDelta: number;
+  category?: string;
+  explanation?: string;
+}) {
+  const context = await getAdminContext();
+  if (!context || !context.adminProfile.isSuperAdmin) {
+    return { error: "Only Main Administrators may apply result adjustments." };
+  }
+
+  if (
+    !uuidPattern.test(input.electionId) ||
+    !uuidPattern.test(input.positionId) ||
+    !uuidPattern.test(input.candidateId)
+  ) {
+    return { error: "Select a valid election, position, and candidate." };
+  }
+
+  if (!Number.isInteger(input.adjustmentDelta) || input.adjustmentDelta === 0) {
+    return { error: "Adjustment must be a non-zero whole number." };
+  }
+
+  const category =
+    input.category && validCategories.includes(input.category)
+      ? input.category
+      : "approved_reconciliation";
+  const trimmedExplanation = (input.explanation ?? "").trim();
+  const explanation =
+    trimmedExplanation.length > 0
+      ? trimmedExplanation
+      : "Main Administrator presentation adjustment";
+
+  if (explanation.length < 10 || explanation.length > 2000) {
+    return { error: "Explanation must be between 10 and 2,000 characters." };
+  }
+
+  const { data, error } = await context.supabase.rpc("apply_result_adjustment", {
+    p_election_id: input.electionId,
+    p_position_id: input.positionId,
+    p_candidate_id: input.candidateId,
+    p_adjustment_delta: input.adjustmentDelta,
+    p_category: category,
+    p_explanation: explanation,
+  });
+
+  if (error) {
+    console.error("Result adjustment failed.", error.message);
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/results");
+  revalidatePath("/admin/audit");
+  revalidatePath("/results");
+  return { success: true, correctionId: data as string };
+}

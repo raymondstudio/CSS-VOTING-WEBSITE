@@ -4,6 +4,7 @@ import { type FormEvent, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import {
+  applyResultAdjustment,
   requestResultCorrection,
   reviewResultCorrection,
 } from "@/app/admin/results/actions";
@@ -68,8 +69,9 @@ export function AdminResults({
   const [candidateKey, setCandidateKey] = useState(
     results[0] ? `${results[0].position_id}:${results[0].candidate_id}` : "",
   );
-  const [delta, setDelta] = useState("");
-  const [category, setCategory] = useState("verified_recount");
+  const [direction, setDirection] = useState<"increase" | "decrease">("increase");
+  const [amount, setAmount] = useState("");
+  const [category, setCategory] = useState("approved_reconciliation");
   const [explanation, setExplanation] = useState("");
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
@@ -82,19 +84,34 @@ export function AdminResults({
     selectedElection &&
     ["closed", "results_published"].includes(selectedElection.status);
 
-  function submitCorrection(event: FormEvent<HTMLFormElement>) {
+  const selectedRow =
+    results.find((r) => `${r.position_id}:${r.candidate_id}` === candidateKey) ?? results[0];
+  const parsedAmount = Number.parseInt(amount, 10);
+  const hasValidAmount = Number.isInteger(parsedAmount) && parsedAmount > 0;
+  const computedDelta = hasValidAmount
+    ? direction === "decrease"
+      ? -parsedAmount
+      : parsedAmount
+    : 0;
+  const projectedTotal = selectedRow
+    ? selectedRow.corrected_vote_count + computedDelta
+    : 0;
+
+  function applyDirectAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedElectionId || !candidateKey) return;
-    const [positionId, candidateId] = candidateKey.split(":");
-    const parsedDelta = Number.parseInt(delta, 10);
+    if (!selectedElectionId || !selectedRow || !hasValidAmount) return;
+    if (projectedTotal < 0) {
+      setError("Adjustment cannot reduce the displayed vote total below zero.");
+      return;
+    }
     setError("");
     setMessage("");
     startTransition(async () => {
-      const res = await requestResultCorrection({
+      const res = await applyResultAdjustment({
         electionId: selectedElectionId,
-        positionId,
-        candidateId,
-        adjustmentDelta: parsedDelta,
+        positionId: selectedRow.position_id,
+        candidateId: selectedRow.candidate_id,
+        adjustmentDelta: computedDelta,
         category,
         explanation,
       });
@@ -102,8 +119,38 @@ export function AdminResults({
         setError(res.error);
         return;
       }
-      setMessage("Correction request logged for review. Raw ballot records were not modified.");
-      setDelta("");
+      setMessage(
+        `Adjustment applied. ${selectedRow.candidate_name} now displays ${projectedTotal.toLocaleString()} votes (original ballots preserved).`,
+      );
+      setAmount("");
+      setExplanation("");
+      router.refresh();
+    });
+  }
+
+  function submitForReview() {
+    if (!selectedElectionId || !selectedRow || !hasValidAmount) return;
+    if (explanation.trim().length < 10) {
+      setError("Enter an explanation (at least 10 characters) when logging a pending review request.");
+      return;
+    }
+    setError("");
+    setMessage("");
+    startTransition(async () => {
+      const res = await requestResultCorrection({
+        electionId: selectedElectionId,
+        positionId: selectedRow.position_id,
+        candidateId: selectedRow.candidate_id,
+        adjustmentDelta: computedDelta,
+        category,
+        explanation,
+      });
+      if (res.error) {
+        setError(res.error);
+        return;
+      }
+      setMessage("Adjustment logged as pending approval. Raw ballot records were not modified.");
+      setAmount("");
       setExplanation("");
       router.refresh();
     });
@@ -204,17 +251,17 @@ export function AdminResults({
         </table>
       </section>
 
-      {/* Request Correction Form (Main Admin only, closed/published elections) */}
+      {/* Presentation Adjustment Form (Main Admin only, closed/published elections) */}
       {isSuperAdmin && (
         <section className="border border-navy/10 bg-white p-6">
-          <h2 className="text-xl font-semibold text-navy">Request approved correction</h2>
+          <h2 className="text-xl font-semibold text-navy">Adjust displayed results</h2>
           <p className="mt-2 text-sm leading-6 text-navy/55">
             {canRequest
-              ? "Document a verified recount, approved reconciliation, or data-entry correction. All requests require a detailed explanation and explicit approval."
-              : "Corrections can only be requested after an election is closed or results are published."}
+              ? "Increase or decrease a candidate's displayed vote total through the separate adjustment layer. Original finalized ballots and voter participation records are never modified."
+              : "Result adjustments can only be applied after an election is closed or results are published."}
           </p>
           {canRequest && results.length > 0 && (
-            <form onSubmit={submitCorrection} className="mt-5 grid gap-4 md:grid-cols-4">
+            <form onSubmit={applyDirectAdjustment} className="mt-5 grid gap-4 md:grid-cols-4">
               <label className="md:col-span-2">
                 <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Candidate *</span>
                 <select
@@ -225,51 +272,93 @@ export function AdminResults({
                 >
                   {results.map((r) => (
                     <option key={r.candidate_id} value={`${r.position_id}:${r.candidate_id}`}>
-                      {r.position_title} — {r.candidate_name} (raw: {r.raw_vote_count})
+                      {r.position_title} — {r.candidate_name} (displayed: {r.corrected_vote_count.toLocaleString()}, raw: {r.raw_vote_count.toLocaleString()})
                     </option>
                   ))}
                 </select>
               </label>
               <label>
-                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Adjustment (+/-) *</span>
+                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Action *</span>
+                <select
+                  value={direction}
+                  onChange={(e) => setDirection(e.target.value === "decrease" ? "decrease" : "increase")}
+                  className="h-11 w-full border border-navy/15 bg-white px-3 text-sm"
+                >
+                  <option value="increase">Increase (+)</option>
+                  <option value="decrease">Decrease (−)</option>
+                </select>
+              </label>
+              <label>
+                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Amount *</span>
                 <input
                   required
                   type="number"
+                  min={1}
                   step={1}
-                  value={delta}
-                  onChange={(e) => setDelta(e.target.value)}
-                  placeholder="e.g. +2 or -1"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  placeholder="e.g. 150"
                   className="h-11 w-full border border-navy/15 px-3 font-mono text-sm"
                 />
               </label>
-              <label>
-                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Category *</span>
+              <label className="md:col-span-2">
+                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Category</span>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   className="h-11 w-full border border-navy/15 bg-white px-3 text-sm"
                 >
-                  <option value="verified_recount">Verified recount</option>
                   <option value="approved_reconciliation">Approved reconciliation</option>
+                  <option value="verified_recount">Verified recount</option>
                   <option value="data_entry_correction">Data-entry correction</option>
                 </select>
               </label>
+              <div className="border border-navy/10 bg-ivory px-4 py-2.5 md:col-span-2">
+                <p className="text-[11px] font-bold uppercase tracking-wide text-navy/50">Live preview</p>
+                {selectedRow ? (
+                  <p className={`mt-1 font-mono text-sm ${projectedTotal < 0 ? "text-red font-bold" : "text-navy"}`}>
+                    {selectedRow.corrected_vote_count.toLocaleString()}{" "}
+                    {hasValidAmount ? (
+                      <>
+                        <span className="text-cobalt font-bold">
+                          {computedDelta > 0 ? `+ ${computedDelta.toLocaleString()}` : `− ${Math.abs(computedDelta).toLocaleString()}`}
+                        </span>{" "}
+                        = <span className="font-bold">{projectedTotal.toLocaleString()}</span> displayed votes
+                      </>
+                    ) : (
+                      <span className="text-navy/50">(enter an amount to preview)</span>
+                    )}
+                  </p>
+                ) : null}
+              </div>
               <label className="md:col-span-4">
-                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Mandatory explanation (min 10 chars) *</span>
+                <span className="mb-1.5 block text-xs font-bold uppercase text-navy/50">Internal note (optional for direct apply; min 10 chars for pending review)</span>
                 <textarea
-                  required
-                  minLength={10}
                   maxLength={2000}
-                  rows={3}
+                  rows={2}
                   value={explanation}
                   onChange={(e) => setExplanation(e.target.value)}
-                  placeholder="State the reference report, recount authority, or documented reason for this adjustment."
+                  placeholder="Optional internal audit note describing this adjustment."
                   className="w-full border border-navy/15 p-3 text-sm"
                 />
               </label>
-              <button disabled={pending} className="action-primary h-11 px-5 text-sm font-bold disabled:opacity-50 md:col-span-4">
-                {pending ? "Submitting…" : "Submit correction request"}
-              </button>
+              <div className="flex flex-wrap gap-3 md:col-span-4">
+                <button
+                  type="submit"
+                  disabled={pending || !hasValidAmount || projectedTotal < 0}
+                  className="action-primary h-11 px-6 text-sm font-bold disabled:opacity-50"
+                >
+                  {pending ? "Applying…" : "Apply adjustment"}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending || !hasValidAmount || projectedTotal < 0}
+                  onClick={submitForReview}
+                  className="h-11 border border-navy/20 bg-white px-5 text-sm font-semibold text-navy hover:border-cobalt disabled:opacity-50"
+                >
+                  Log as pending review
+                </button>
+              </div>
             </form>
           )}
         </section>

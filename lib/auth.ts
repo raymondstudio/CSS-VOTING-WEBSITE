@@ -70,7 +70,9 @@ export async function getAdminContext() {
   };
 
   const { data: profileRows, error: profileError } = await context.supabase.rpc("get_admin_profile");
-  if (!profileError && Array.isArray(profileRows) && profileRows[0]) {
+  if (profileError) {
+    console.error("Admin profile lookup failed; falling back to default regular admin permissions.", profileError.message);
+  } else if (Array.isArray(profileRows) && profileRows[0]) {
     const row = profileRows[0] as {
       user_id: string;
       role: string;

@@ -13,9 +13,18 @@ begin
     execute
       'select coalesce(string_agg(version::text, '','' order by version::text), ''none'')
        from supabase_migrations.schema_migrations
-       where version::text in ($1, $2, $3, $4, $5)'
+       where version::text in ($1, $2, $3, $4, $5, $6, $7, $8, $9)'
     into applied_versions
-    using '202612220301', '202612220302', '202612220303', '202612220304', '202612220305';
+    using
+      '202612220301',
+      '202612220302',
+      '202612220303',
+      '202612220304',
+      '202612220305',
+      '202612220306',
+      '202612270001',
+      '202612270002',
+      '202612280001';
     raise notice 'Election migration versions recorded: %', applied_versions;
   end if;
 end;
@@ -25,6 +34,7 @@ do $election_objects_check$
 declare
   object_name text;
   row_count bigint;
+  enum_labels text;
   table_names constant text[] := array[
     'admin_roles',
     'authorized_students',
@@ -40,6 +50,7 @@ declare
     'anonymous_ballots',
     'anonymous_selections',
     'student_activation_codes',
+    'result_corrections',
     'audit_logs',
     'election_state_history'
   ];
@@ -53,17 +64,40 @@ begin
     end if;
   end loop;
 
-  raise notice 'public.election_status type: %', to_regtype('public.election_status');
+  select coalesce(string_agg(e.enumlabel, ',' order by e.enumsortorder), 'none')
+  into enum_labels
+  from pg_enum e
+  join pg_type t on t.oid = e.enumtypid
+  join pg_namespace n on n.oid = t.typnamespace
+  where n.nspname = 'public' and t.typname = 'election_status';
+
+  raise notice 'public.election_status labels: %', enum_labels;
   raise notice 'public.is_admin(): %', to_regprocedure('public.is_admin()');
+  raise notice 'public.is_super_admin(): %', to_regprocedure('public.is_super_admin()');
+  raise notice 'public.get_admin_profile(): %', to_regprocedure('public.get_admin_profile()');
+  raise notice 'public.apply_result_adjustment(): %',
+    to_regprocedure('public.apply_result_adjustment(uuid,uuid,uuid,integer,text,text)');
   raise notice 'public.complete_student_email_setup(): %',
     to_regprocedure('public.complete_student_email_setup()');
+  raise notice 'elections.description column: %',
+    exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'elections' and column_name = 'description'
+    );
+  raise notice 'positions.max_selections column: %',
+    exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'positions' and column_name = 'max_selections'
+    );
+  raise notice 'authorized_students.student_id_number column: %',
+    exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'authorized_students' and column_name = 'student_id_number'
+    );
   raise notice 'authorized_students.email_setup_required column: %',
     exists (
-      select 1
-      from information_schema.columns
-      where table_schema = 'public'
-        and table_name = 'authorized_students'
-        and column_name = 'email_setup_required'
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'authorized_students' and column_name = 'email_setup_required'
     );
 end;
 $election_objects_check$;
