@@ -31,7 +31,16 @@ export default async function StudentsPage({
     );
   }
 
-  const { data: students, count, error } = await request;
+  const [{ data: students, count, error }, { count: readyToActivateCount }] = await Promise.all([
+    request,
+    supabase
+      .from("authorized_students")
+      .select("id", { count: "exact", head: true })
+      .is("auth_user_id", null)
+      .eq("eligible", true)
+      .eq("account_status", "verified")
+      .not("student_id_number", "is", null),
+  ]);
   if (error) throw new Error(`Unable to load authorized student records: ${error.message}`);
 
   return (
@@ -39,11 +48,12 @@ export default async function StudentsPage({
       <p className="text-xs font-bold uppercase tracking-[0.16em] text-cobalt">Administration</p>
       <h1 className="mt-2 text-3xl font-semibold text-navy">Student management</h1>
       <p className="mt-3 max-w-3xl text-sm leading-6 text-navy/55">
-        Add individual students, edit records, manage eligibility, safely deactivate or remove students without voting history, or bulk-import up to 10,000 records with header mapping and duplicate detection.
+        Add individual students, edit records, activate accounts individually or in bulk using stored Student IDs, manage eligibility, or bulk-import up to 10,000 CSV records.
       </p>
       <AdminStudents
         students={students ?? []}
         total={count ?? 0}
+        readyToActivateCount={readyToActivateCount ?? 0}
         query={query}
         page={currentPage}
         pageSize={PAGE_SIZE}

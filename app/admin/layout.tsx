@@ -48,7 +48,12 @@ async function AuthenticatedAdminLayout({ children }: { children: React.ReactNod
     { href: "/admin/candidates", label: "Candidates", Icon: Vote, visible: canPerformAdminAction(adminProfile, "manage_candidates") },
     { href: "/admin/students", label: "Students", Icon: Users, visible: canPerformAdminAction(adminProfile, "manage_students") },
     { href: "/admin/announcements", label: "Announcements", Icon: Megaphone, visible: canPerformAdminAction(adminProfile, "manage_announcements") },
-    { href: "/admin/results", label: "Results & Corrections", Icon: ClipboardCheck, visible: canPerformAdminAction(adminProfile, "view_results") },
+    {
+      href: "/admin/results",
+      label: adminProfile.isSuperAdmin ? "Results & Adjustments" : "Results",
+      Icon: ClipboardCheck,
+      visible: canPerformAdminAction(adminProfile, "view_results"),
+    },
     { href: "/admin/audit", label: "Audit Trail", Icon: ScrollText, visible: canPerformAdminAction(adminProfile, "view_audit_logs") },
     { href: "/admin/admins", label: "Admin Roles", Icon: Shield, visible: adminProfile.isSuperAdmin },
   ].filter((item) => item.visible);
@@ -77,9 +82,11 @@ async function AuthenticatedAdminLayout({ children }: { children: React.ReactNod
         <header className="flex h-20 items-center justify-between border-b border-navy/10 bg-white px-5 sm:px-8">
           <div className="flex items-center gap-3">
             <p className="text-sm font-semibold text-navy">Election administration</p>
-            <span className={`px-2.5 py-1 text-xs font-bold ${adminProfile.isSuperAdmin ? "bg-gold-soft text-navy" : "bg-ivory text-cobalt"}`}>
-              {adminProfile.isSuperAdmin ? "Main Admin" : "Admin"}
-            </span>
+            {adminProfile.isSuperAdmin ? (
+              <span className="bg-gold-soft px-2.5 py-1 text-xs font-bold text-navy">
+                Main Admin
+              </span>
+            ) : null}
           </div>
           <Bell className="size-4 text-navy/45" />
         </header>

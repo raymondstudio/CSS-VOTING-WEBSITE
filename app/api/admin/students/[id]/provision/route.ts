@@ -68,11 +68,12 @@ export async function POST(
       return Response.json({ error: "Student account could not be provisioned." }, { status: 500 });
     }
 
+    const expiresInDays = 7;
     const { error: linkError } = await context.supabase.rpc("provision_student_auth", {
       p_student_id: student.id,
       p_auth_user_id: createdUser.user.id,
       p_code_hash: hashActivationCode(initialPassword),
-      p_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      p_expires_at: new Date(Date.now() + expiresInDays * 24 * 60 * 60 * 1000).toISOString(),
     });
 
     if (linkError) {
@@ -84,7 +85,7 @@ export async function POST(
       return Response.json({ error: "Student account could not be linked. Contact the system administrator." }, { status: 500 });
     }
 
-    return Response.json({ success: true, expiresInHours: 24 });
+    return Response.json({ success: true, expiresInHours: expiresInDays * 24 });
   } catch (error) {
     console.error("Student provisioning failed.", error instanceof Error ? error.message : "Unknown server error");
     return Response.json({ error: "Student account provisioning is temporarily unavailable." }, { status: 500 });

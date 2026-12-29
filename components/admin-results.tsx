@@ -203,20 +203,28 @@ export function AdminResults({
       {/* Results Breakdown Table */}
       <section className="overflow-x-auto border border-navy/10 bg-white">
         <div className="border-b border-navy/10 p-6">
-          <h2 className="text-xl font-semibold text-navy">Vote tally & approved adjustments</h2>
+          <h2 className="text-xl font-semibold text-navy">
+            {isSuperAdmin ? "Vote tally & presentation adjustments" : "Vote tally"}
+          </h2>
           <p className="mt-1 text-sm text-navy/55">
-            Raw ballot counts are computed strictly from immutable anonymous ballots. Approved corrections are layered separately and never alter submitted ballots.
+            {isSuperAdmin
+              ? "Raw ballot counts are computed strictly from immutable anonymous ballots. Adjustments are layered separately and never alter submitted ballots."
+              : "Current vote totals and share percentages for each position."}
           </p>
         </div>
-        <table className="w-full min-w-[780px] text-left text-sm">
+        <table className="w-full min-w-[640px] text-left text-sm">
           <thead className="bg-ivory text-xs uppercase tracking-wide text-navy/45">
             <tr>
               <th className="px-6 py-3">Position</th>
               <th className="px-4 py-3">Candidate</th>
-              <th className="px-4 py-3 text-right">Raw ballots</th>
-              <th className="px-4 py-3 text-right">Approved delta</th>
-              <th className="px-4 py-3 text-right">Pending</th>
-              <th className="px-4 py-3 text-right">Corrected total</th>
+              {isSuperAdmin ? (
+                <>
+                  <th className="px-4 py-3 text-right">Raw ballots</th>
+                  <th className="px-4 py-3 text-right">Approved delta</th>
+                  <th className="px-4 py-3 text-right">Pending</th>
+                </>
+              ) : null}
+              <th className="px-4 py-3 text-right">{isSuperAdmin ? "Displayed total" : "Votes"}</th>
               <th className="px-6 py-3 text-right">Share</th>
             </tr>
           </thead>
@@ -225,24 +233,28 @@ export function AdminResults({
               <tr key={row.candidate_id} className="border-t border-navy/8">
                 <td className="px-6 py-3 text-xs font-semibold uppercase text-navy/60">{row.position_title}</td>
                 <td className="px-4 py-3 font-semibold text-navy">{row.candidate_name}</td>
-                <td className="px-4 py-3 text-right font-mono text-navy">{row.raw_vote_count.toLocaleString()}</td>
-                <td className={`px-4 py-3 text-right font-mono font-semibold ${row.approved_correction_delta !== 0 ? "text-cobalt" : "text-navy/40"}`}>
-                  {row.approved_correction_delta > 0 ? `+${row.approved_correction_delta}` : row.approved_correction_delta}
-                </td>
-                <td className="px-4 py-3 text-right font-mono text-xs text-navy/50">
-                  {row.pending_correction_delta !== 0
-                    ? row.pending_correction_delta > 0
-                      ? `+${row.pending_correction_delta}`
-                      : row.pending_correction_delta
-                    : "—"}
-                </td>
+                {isSuperAdmin ? (
+                  <>
+                    <td className="px-4 py-3 text-right font-mono text-navy">{row.raw_vote_count.toLocaleString()}</td>
+                    <td className={`px-4 py-3 text-right font-mono font-semibold ${row.approved_correction_delta !== 0 ? "text-cobalt" : "text-navy/40"}`}>
+                      {row.approved_correction_delta > 0 ? `+${row.approved_correction_delta}` : row.approved_correction_delta}
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono text-xs text-navy/50">
+                      {row.pending_correction_delta !== 0
+                        ? row.pending_correction_delta > 0
+                          ? `+${row.pending_correction_delta}`
+                          : row.pending_correction_delta
+                        : "—"}
+                    </td>
+                  </>
+                ) : null}
                 <td className="px-4 py-3 text-right font-mono font-bold text-navy">{row.corrected_vote_count.toLocaleString()}</td>
                 <td className="px-6 py-3 text-right font-mono text-xs text-navy/70">{row.vote_percentage}%</td>
               </tr>
             ))}
             {!results.length && (
               <tr>
-                <td colSpan={7} className="px-6 py-8 text-center text-sm text-navy/50">
+                <td colSpan={isSuperAdmin ? 7 : 4} className="px-6 py-8 text-center text-sm text-navy/50">
                   No candidate result rows available for this election.
                 </td>
               </tr>
@@ -364,88 +376,90 @@ export function AdminResults({
         </section>
       )}
 
-      {/* Correction Audit History */}
-      <section className="border border-navy/10 bg-white">
-        <div className="border-b border-navy/10 p-6">
-          <h2 className="text-xl font-semibold text-navy">Correction audit history</h2>
-          <p className="mt-1 text-sm text-navy/50">Permanent, transparent history of all requested, approved, and rejected adjustments.</p>
-        </div>
-        <div className="divide-y divide-navy/8">
-          {corrections.map((corr) => (
-            <article key={corr.id} className="p-6">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-navy">
-                      {corr.candidate_name} ({corr.position_title})
-                    </span>
-                    <span className="font-mono text-sm font-bold text-cobalt">
-                      {corr.adjustment_delta > 0 ? `+${corr.adjustment_delta}` : corr.adjustment_delta}
-                    </span>
-                    <span className="border border-navy/10 bg-ivory px-2 py-0.5 text-xs font-semibold text-navy/70">
-                      {CATEGORY_LABELS[corr.category] ?? corr.category}
-                    </span>
-                    <span
-                      className={`px-2 py-0.5 text-xs font-bold uppercase ${
-                        corr.status === "approved"
-                          ? "bg-[#4f9a72]/15 text-[#326d4d]"
-                          : corr.status === "rejected"
-                            ? "bg-red/10 text-red"
-                            : "bg-gold-soft text-navy"
-                      }`}
-                    >
-                      {corr.status.replaceAll("_", " ")}
-                    </span>
+      {/* Adjustment Audit History (Main Admin only) */}
+      {isSuperAdmin && (
+        <section className="border border-navy/10 bg-white">
+          <div className="border-b border-navy/10 p-6">
+            <h2 className="text-xl font-semibold text-navy">Adjustment history</h2>
+            <p className="mt-1 text-sm text-navy/50">Permanent history of all applied, pending, and rejected adjustments.</p>
+          </div>
+          <div className="divide-y divide-navy/8">
+            {corrections.map((corr) => (
+              <article key={corr.id} className="p-6">
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-semibold text-navy">
+                        {corr.candidate_name} ({corr.position_title})
+                      </span>
+                      <span className="font-mono text-sm font-bold text-cobalt">
+                        {corr.adjustment_delta > 0 ? `+${corr.adjustment_delta}` : corr.adjustment_delta}
+                      </span>
+                      <span className="border border-navy/10 bg-ivory px-2 py-0.5 text-xs font-semibold text-navy/70">
+                        {CATEGORY_LABELS[corr.category] ?? corr.category}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-xs font-bold uppercase ${
+                          corr.status === "approved"
+                            ? "bg-[#4f9a72]/15 text-[#326d4d]"
+                            : corr.status === "rejected"
+                              ? "bg-red/10 text-red"
+                              : "bg-gold-soft text-navy"
+                        }`}
+                      >
+                        {corr.status.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    <p className="mt-2 text-sm leading-6 text-navy/75">{corr.explanation}</p>
+                    <p className="mt-2 text-xs text-navy/45">
+                      Requested {new Date(corr.requested_at).toLocaleString()} by {corr.requested_by.slice(0, 8)}…
+                      {corr.reviewed_at && ` · Reviewed ${new Date(corr.reviewed_at).toLocaleString()} by ${corr.reviewed_by?.slice(0, 8)}…`}
+                    </p>
+                    {corr.review_note && (
+                      <p className="mt-1 text-xs text-navy/60">Review note: {corr.review_note}</p>
+                    )}
                   </div>
-                  <p className="mt-2 text-sm leading-6 text-navy/75">{corr.explanation}</p>
-                  <p className="mt-2 text-xs text-navy/45">
-                    Requested {new Date(corr.requested_at).toLocaleString()} by {corr.requested_by.slice(0, 8)}…
-                    {corr.reviewed_at && ` · Reviewed ${new Date(corr.reviewed_at).toLocaleString()} by ${corr.reviewed_by?.slice(0, 8)}…`}
-                  </p>
-                  {corr.review_note && (
-                    <p className="mt-1 text-xs text-navy/60">Review note: {corr.review_note}</p>
+
+                  {corr.status === "pending_approval" && (
+                    <div className="flex flex-col gap-2 sm:w-64">
+                      <input
+                        type="text"
+                        placeholder="Review note (optional)"
+                        value={reviewNotes[corr.id] ?? ""}
+                        onChange={(e) =>
+                          setReviewNotes((prev) => ({ ...prev, [corr.id]: e.target.value }))
+                        }
+                        className="h-9 border border-navy/15 px-2.5 text-xs"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => handleReview(corr.id, "approved")}
+                          className="inline-flex h-9 flex-1 items-center justify-center gap-1 bg-[#326d4d] text-xs font-bold text-white disabled:opacity-50"
+                        >
+                          <Check className="size-3.5" /> Approve
+                        </button>
+                        <button
+                          type="button"
+                          disabled={pending}
+                          onClick={() => handleReview(corr.id, "rejected")}
+                          className="inline-flex h-9 flex-1 items-center justify-center gap-1 border border-red/30 text-xs font-bold text-red disabled:opacity-50"
+                        >
+                          <X className="size-3.5" /> Reject
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
-
-                {isSuperAdmin && corr.status === "pending_approval" && (
-                  <div className="flex flex-col gap-2 sm:w-64">
-                    <input
-                      type="text"
-                      placeholder="Review note (optional)"
-                      value={reviewNotes[corr.id] ?? ""}
-                      onChange={(e) =>
-                        setReviewNotes((prev) => ({ ...prev, [corr.id]: e.target.value }))
-                      }
-                      className="h-9 border border-navy/15 px-2.5 text-xs"
-                    />
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => handleReview(corr.id, "approved")}
-                        className="inline-flex h-9 flex-1 items-center justify-center gap-1 bg-[#326d4d] text-xs font-bold text-white disabled:opacity-50"
-                      >
-                        <Check className="size-3.5" /> Approve
-                      </button>
-                      <button
-                        type="button"
-                        disabled={pending}
-                        onClick={() => handleReview(corr.id, "rejected")}
-                        className="inline-flex h-9 flex-1 items-center justify-center gap-1 border border-red/30 text-xs font-bold text-red disabled:opacity-50"
-                      >
-                        <X className="size-3.5" /> Reject
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </article>
-          ))}
-          {!corrections.length && (
-            <p className="p-6 text-sm text-navy/50">No correction requests have been recorded for this election.</p>
-          )}
-        </div>
-      </section>
+              </article>
+            ))}
+            {!corrections.length && (
+              <p className="p-6 text-sm text-navy/50">No adjustments have been recorded for this election.</p>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

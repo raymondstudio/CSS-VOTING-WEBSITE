@@ -81,12 +81,14 @@ function downloadCsv(filename: string, content: string) {
 export function AdminStudents({
   students,
   total,
+  readyToActivateCount = 0,
   query,
   page,
   pageSize,
 }: {
   students: Student[];
   total: number;
+  readyToActivateCount?: number;
   query: string;
   page: number;
   pageSize: number;
@@ -119,6 +121,8 @@ export function AdminStudents({
   const [pending, startTransition] = useTransition();
   const [initialPasswords, setInitialPasswords] = useState<Record<string, string>>({});
   const [provisioningFor, setProvisioningFor] = useState<string | null>(null);
+  const [bulkActivating, setBulkActivating] = useState(false);
+  const [bulkProgress, setBulkProgress] = useState("");
 
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
@@ -329,6 +333,74 @@ export function AdminStudents({
       setError("Student account provisioning is unavailable.");
     } finally {
       setProvisioningFor(null);
+    }
+  }
+
+  async function bulkActivateAccounts() {
+    if (readyToActivateCount <= 0 || bulkActivating) return;
+    const confirmed = window.confirm(
+      `Activate all ${readyToActivateCount.toLocaleString()} eligible student accounts using their stored Student ID as the initial sign-in password?`,
+    );
+    if (!confirmed) return;
+
+    setError("");
+    setMessage("");
+    setBulkActivating(true);
+    let totalProvisioned = 0;
+    let totalFailed = 0;
+    const failureSamples: string[] = [];
+
+    try {
+      for (let round = 0; round < 200; round += 1) {
+        setBulkProgress(`Activating accounts… ${totalProvisioned.toLocaleString()} activated so far.`);
+        const response = await fetch("/api/admin/students/bulk-provision", {
+          method: "POST",
+        });
+        const result = (await response.json()) as {
+          error?: string;
+          processed?: number;
+          provisioned?: number;
+          failed?: number;
+          remaining?: number;
+          failures?: { matriculation_number: string; reason: string }[];
+        };
+        if (!response.ok) {
+          setError(result.error ?? "Bulk account activation stopped due to a server error.");
+          break;
+        }
+        totalProvisioned += result.provisioned ?? 0;
+        totalFailed += result.failed ?? 0;
+        if (Array.isArray(result.failures) && failureSamples.length < 5) {
+          for (const item of result.failures) {
+            if (failureSamples.length < 5) {
+              failureSamples.push(`${item.matriculation_number}: ${item.reason}`);
+            }
+          }
+        }
+        if ((result.processed ?? 0) === 0 || (result.remaining ?? 0) === 0) {
+          break;
+        }
+        // Prevent infinite loops if a batch made zero progress (all failed)
+        if ((result.provisioned ?? 0) === 0 && (result.failed ?? 0) > 0) {
+          break;
+        }
+      }
+
+      if (totalFailed > 0) {
+        setError(
+          `Activated ${totalProvisioned.toLocaleString()} accounts, ${totalFailed.toLocaleString()} failed.${failureSamples.length ? ` Examples: ${failureSamples.join(" | ")}` : ""}`,
+        );
+      } else {
+        setMessage(
+          `Activated ${totalProvisioned.toLocaleString()} student accounts. Students can now sign in with their matriculation number and Student ID.`,
+        );
+      }
+      router.refresh();
+    } catch {
+      setError("Bulk account activation service is unavailable.");
+    } finally {
+      setBulkActivating(false);
+      setBulkProgress("");
     }
   }
 
@@ -673,6 +745,26 @@ export function AdminStudents({
 
       {/* Student Records Table */}
       <section className="mt-8 border border-navy/10 bg-white">
+        {readyToActivateCount > 0 && (
+          <div className="flex flex-col gap-3 border-b border-navy/10 bg-gold-soft/50 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-navy">
+                {readyToActivateCount.toLocaleString()} student {readyToActivateCount === 1 ? "account is" : "accounts are"} ready to activate
+              </p>
+              <p className="mt-0.5 text-xs text-navy/60">
+                {bulkProgress || "Creates sign-in accounts using each student's stored Student ID as their temporary initial password."}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={bulkActivating || provisioningFor !== null}
+              onClick={() => void bulkActivateAccounts()}
+              className="action-primary h-10 shrink-0 px-5 text-sm font-bold disabled:opacity-50"
+            >
+              {bulkActivating ? "Activating…" : `Activate all (${readyToActivateCount.toLocaleString()})`}
+            </button>
+          </div>
+        )}
         <div className="flex flex-col gap-4 border-b border-navy/10 p-6 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 className="text-xl font-semibold text-navy">Student records</h2>

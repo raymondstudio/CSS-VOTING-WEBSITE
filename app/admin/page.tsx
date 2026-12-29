@@ -53,7 +53,11 @@ export default async function AdminPage() {
     { href: "/admin/candidates", label: "Candidates", show: canPerformAdminAction(adminProfile, "manage_candidates") },
     { href: "/admin/students", label: "Students & bulk CSV import", show: canPerformAdminAction(adminProfile, "manage_students") },
     { href: "/admin/announcements", label: "Public notices", show: canPerformAdminAction(adminProfile, "manage_announcements") },
-    { href: "/admin/results", label: "Results & corrections", show: canPerformAdminAction(adminProfile, "view_results") },
+    {
+      href: "/admin/results",
+      label: adminProfile.isSuperAdmin ? "Results & adjustments" : "Results",
+      show: canPerformAdminAction(adminProfile, "view_results"),
+    },
     { href: "/admin/audit", label: "Audit trail", show: canViewAudit },
     { href: "/admin/admins", label: "Admin roles & permissions", show: adminProfile.isSuperAdmin },
   ].filter((m) => m.show);
@@ -83,7 +87,7 @@ export default async function AdminPage() {
         ))}
       </div>
 
-      <div className="mt-5 grid gap-5 xl:grid-cols-[1.4fr_.6fr]">
+      <div className={`mt-5 grid gap-5 ${canViewAudit ? "xl:grid-cols-[1.4fr_.6fr]" : ""}`}>
         <section className="border border-navy/10 bg-white p-6">
           <h2 className="font-semibold text-navy">Administration modules</h2>
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
@@ -93,25 +97,25 @@ export default async function AdminPage() {
               </Link>
             ))}
           </div>
-          <p className="mt-5 text-xs leading-5 text-navy/45">Administrative changes require a verified role and matching permission, and are recorded in the append-only database audit log.</p>
+          <p className="mt-5 text-xs leading-5 text-navy/45">Administrative actions are enforced server-side and recorded automatically.</p>
         </section>
-        <section className="border border-navy/10 bg-white p-6">
-          <h2 className="font-semibold text-navy">Recent audit events</h2>
-          {!canViewAudit ? (
-            <p className="mt-4 text-sm text-navy/55">Your role does not include audit log access.</p>
-          ) : auditLogs.length ? (
-            <div className="mt-4 divide-y divide-navy/8">
-              {auditLogs.map((entry) => (
-                <div key={entry.id} className="py-3 first:pt-0">
-                  <p className="text-sm font-semibold text-navy">{entry.action.replaceAll(".", " ")}</p>
-                  <p className="mt-1 text-xs text-navy/45">{new Date(entry.created_at).toLocaleString()}</p>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="mt-4 text-sm text-navy/55">No administrator actions have been recorded.</p>
-          )}
-        </section>
+        {canViewAudit ? (
+          <section className="border border-navy/10 bg-white p-6">
+            <h2 className="font-semibold text-navy">Recent audit events</h2>
+            {auditLogs.length ? (
+              <div className="mt-4 divide-y divide-navy/8">
+                {auditLogs.map((entry) => (
+                  <div key={entry.id} className="py-3 first:pt-0">
+                    <p className="text-sm font-semibold text-navy">{entry.action.replaceAll(".", " ")}</p>
+                    <p className="mt-1 text-xs text-navy/45">{new Date(entry.created_at).toLocaleString()}</p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-navy/55">No administrator actions have been recorded.</p>
+            )}
+          </section>
+        ) : null}
       </div>
     </main>
   );
