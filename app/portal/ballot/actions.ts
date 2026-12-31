@@ -1,23 +1,33 @@
 "use server";
 
 import { getCurrentStudent } from "@/lib/auth";
+import { getStudentVotingErrorMessage, logServerError } from "@/lib/error-messages";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const unavailableMessage = "The ballot could not be updated. Check the election status and try again.";
+const unavailableMessage = "We couldn't update your ballot. Please check the election status and try again.";
 
 export async function startBallot(electionId: string) {
   if (!uuidPattern.test(electionId)) return { error: unavailableMessage };
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
-    return { error: "Sign in and complete account setup before voting." };
+  if (!context) {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  if (context.student.password_setup_required || context.student.email_setup_required) {
+    return { error: "Complete your password and email verification setup before voting." };
+  }
+  if (context.student.account_status === "suspended") {
+    return { error: "Your account has been suspended. Contact the election administrator." };
+  }
+  if (context.student.account_status === "disabled") {
+    return { error: "Your account has been disabled. Contact the election administrator." };
   }
 
   const { error } = await context.supabase.rpc("get_or_create_draft_ballot", {
     p_election_id: electionId,
   });
   if (error) {
-    console.error("Draft ballot creation failed.", error.message);
-    return { error: unavailableMessage };
+    logServerError("ballot.start", error, { electionId, studentId: context.student.id });
+    return { error: getStudentVotingErrorMessage(error.message) };
   }
   return { success: true };
 }
@@ -33,8 +43,11 @@ export async function saveDraftSelection(
     return { error: unavailableMessage };
   }
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
-    return { error: "Sign in and complete account setup before voting." };
+  if (!context) {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  if (context.student.password_setup_required || context.student.email_setup_required) {
+    return { error: "Complete your password and email verification setup before voting." };
   }
 
   if (maxSelections <= 1) {
@@ -45,8 +58,8 @@ export async function saveDraftSelection(
       .eq("ballot_id", ballotId)
       .eq("position_id", positionId);
     if (deleteError) {
-      console.error("Draft selection clear failed.", deleteError.message);
-      return { error: unavailableMessage };
+      logServerError("ballot.clear_selection", deleteError, { electionId, ballotId, positionId });
+      return { error: getStudentVotingErrorMessage(deleteError.message) };
     }
     const { error } = await context.supabase.from("draft_selections").insert({
       ballot_id: ballotId,
@@ -55,8 +68,8 @@ export async function saveDraftSelection(
       candidate_id: candidateId,
     });
     if (error) {
-      console.error("Draft selection insert failed.", error.message);
-      return { error: unavailableMessage };
+      logServerError("ballot.insert_selection", error, { electionId, ballotId, positionId });
+      return { error: getStudentVotingErrorMessage(error.message) };
     }
     return { success: true, action: "selected" as const };
   }
@@ -71,8 +84,8 @@ export async function saveDraftSelection(
     .maybeSingle();
 
   if (lookupError) {
-    console.error("Draft selection lookup failed.", lookupError.message);
-    return { error: unavailableMessage };
+    logServerError("ballot.lookup_selection", lookupError, { electionId, ballotId, positionId });
+    return { error: getStudentVotingErrorMessage(lookupError.message) };
   }
 
   if (existing) {
@@ -83,8 +96,8 @@ export async function saveDraftSelection(
       .eq("position_id", positionId)
       .eq("candidate_id", candidateId);
     if (removeError) {
-      console.error("Draft selection removal failed.", removeError.message);
-      return { error: unavailableMessage };
+      logServerError("ballot.remove_selection", removeError, { electionId, ballotId, positionId });
+      return { error: getStudentVotingErrorMessage(removeError.message) };
     }
     return { success: true, action: "deselected" as const };
   }
@@ -96,8 +109,8 @@ export async function saveDraftSelection(
     candidate_id: candidateId,
   });
   if (insertError) {
-    console.error("Draft multi-selection insert failed.", insertError.message);
-    return { error: insertError.message.includes("Maximum of") ? insertError.message : unavailableMessage };
+    logServerError("ballot.insert_multi_selection", insertError, { electionId, ballotId, positionId });
+    return { error: getStudentVotingErrorMessage(insertError.message) };
   }
   return { success: true, action: "selected" as const };
 }
@@ -105,16 +118,19 @@ export async function saveDraftSelection(
 export async function finalizeBallot(electionId: string) {
   if (!uuidPattern.test(electionId)) return { error: unavailableMessage };
   const context = await getCurrentStudent();
-  if (!context || context.student.password_setup_required || context.student.email_setup_required) {
-    return { error: "Sign in and complete account setup before voting." };
+  if (!context) {
+    return { error: "Your session has expired. Please sign in again." };
+  }
+  if (context.student.password_setup_required || context.student.email_setup_required) {
+    return { error: "Complete your password and email verification setup before voting." };
   }
 
   const { error } = await context.supabase.rpc("finalize_ballot", {
     p_election_id: electionId,
   });
   if (error) {
-    console.error("Ballot finalization failed.", error.message);
-    return { error: unavailableMessage };
+    logServerError("ballot.finalize", error, { electionId, studentId: context.student.id });
+    return { error: getStudentVotingErrorMessage(error.message) };
   }
   return { success: true };
 }

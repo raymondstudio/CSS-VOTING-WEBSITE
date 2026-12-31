@@ -18,22 +18,34 @@ export type PublicPosition = {
   candidates: PublicCandidate[];
 };
 
+export type ElectionSummary = {
+  id: string;
+  title: string;
+  description?: string | null;
+  status: string;
+  starts_at: string;
+  ends_at: string;
+  results_visible: boolean;
+};
+
 export type ElectionOverview =
   | { state: "unconfigured" }
   | { state: "unavailable" }
+  | { state: "none" }
   | {
       state: "ready";
-      election: {
-        id: string;
-        title: string;
-        description?: string | null;
-        status: string;
-        starts_at: string;
-        ends_at: string;
-        results_visible: boolean;
-      };
+      election: ElectionSummary;
+      upcomingElections: ElectionSummary[];
       positions: PublicPosition[];
     };
+
+const ELECTION_STATUS_PRIORITY: Record<string, number> = {
+  open: 0,
+  paused: 1,
+  upcoming: 2,
+  closed: 3,
+  results_published: 4,
+};
 
 export async function getElectionOverview(): Promise<ElectionOverview> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
@@ -41,20 +53,40 @@ export async function getElectionOverview(): Promise<ElectionOverview> {
   }
 
   const supabase = await createClient();
-  const { data: election, error: electionError } = await supabase
+  const { data: elections, error: electionError } = await supabase
     .from("elections")
-    .select("id, title, description, status, starts_at, ends_at, results_visible")
+    .select("id, title, description, status, starts_at, ends_at, results_visible, created_at")
     .eq("is_visible", true)
     .not("status", "in", "(draft,archived)")
     .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    .limit(20);
 
   if (electionError) {
     console.error("Public election query failed.", electionError.message);
     return { state: "unavailable" };
   }
-  if (!election) return { state: "unavailable" };
+  if (!elections || elections.length === 0) return { state: "none" };
+
+  const sorted = [...elections].sort((a, b) => {
+    const rankA = ELECTION_STATUS_PRIORITY[a.status] ?? 99;
+    const rankB = ELECTION_STATUS_PRIORITY[b.status] ?? 99;
+    if (rankA !== rankB) return rankA - rankB;
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+
+  const election = sorted[0];
+  const upcomingElections = elections
+    .filter((item) => item.status === "upcoming" && item.id !== election.id)
+    .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime())
+    .map(({ id, title, description, status, starts_at, ends_at, results_visible }) => ({
+      id,
+      title,
+      description,
+      status,
+      starts_at,
+      ends_at,
+      results_visible,
+    }));
 
   const { data: positions, error: positionsError } = await supabase
     .from("positions")
@@ -83,7 +115,16 @@ export async function getElectionOverview(): Promise<ElectionOverview> {
 
   return {
     state: "ready",
-    election,
+    election: {
+      id: election.id,
+      title: election.title,
+      description: election.description,
+      status: election.status,
+      starts_at: election.starts_at,
+      ends_at: election.ends_at,
+      results_visible: election.results_visible,
+    },
+    upcomingElections,
     positions: (positions ?? []).map((position) => ({
       ...position,
       max_selections: position.max_selections ?? 1,

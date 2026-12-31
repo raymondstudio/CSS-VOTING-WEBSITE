@@ -5,6 +5,7 @@ import { canPerformAdminAction } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
 import { normalizeMatriculationNumber } from "@/lib/matriculation";
 import { normalizeIdentifier } from "@/lib/roster-import";
+import { getAdminActionErrorMessage, logServerError } from "@/lib/error-messages";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -59,8 +60,8 @@ export async function saveSingleStudent(input: SingleStudentInput) {
   });
 
   if (error) {
-    console.error("Student save failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.students.save", error, { studentId: input.id ?? "new" });
+    return { error: getAdminActionErrorMessage(error.message, "Student record could not be saved. Verify the details and try again.") };
   }
 
   revalidatePath("/admin/students");
@@ -91,11 +92,13 @@ export async function updateStudentAccess(
     p_account_status: accountStatus,
   });
   if (error) {
-    console.error("Student access update failed.", error.message);
-    return { error: "Student access could not be changed." };
+    logServerError("admin.students.access", error, { studentId, eligible, accountStatus });
+    return { error: getAdminActionErrorMessage(error.message, "Student access could not be changed. Try again.") };
   }
   revalidatePath("/admin/students");
   revalidatePath("/admin");
+  revalidatePath("/portal");
+  revalidatePath("/portal/ballot");
   return { success: true };
 }
 
@@ -112,8 +115,8 @@ export async function removeStudentRecord(studentId: string) {
     p_student_id: studentId,
   });
   if (error) {
-    console.error("Student deletion failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.students.remove", error, { studentId });
+    return { error: getAdminActionErrorMessage(error.message, "Student record could not be removed. They may have existing ballot history.") };
   }
 
   revalidatePath("/admin/students");

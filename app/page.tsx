@@ -173,12 +173,14 @@ async function ElectionHome() {
               </article>
             ))}
           </div>
-          <div className="mt-5 border border-navy/10 bg-ivory px-6 py-5 text-sm text-navy/60">
+          <div className="mt-5 border-l-2 border-navy/15 bg-ivory px-6 py-4 text-sm text-navy/65">
             {overview.state === "ready"
-              ? "Live results are hidden until an administrator publishes them."
-              : overview.state === "unconfigured"
-                ? "Election information is unavailable until Supabase is configured."
-                : "Election information has not been published yet."}
+              ? "Live results are hidden until an administrator closes the election and publishes them."
+              : overview.state === "none"
+                ? "There is currently no open election. Check back here for upcoming election schedules."
+                : overview.state === "unconfigured"
+                  ? "Election information is unavailable until Supabase is configured."
+                  : "Election information is temporarily unavailable."}
           </div>
         </div>
       </section>

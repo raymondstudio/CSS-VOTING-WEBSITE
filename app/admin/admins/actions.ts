@@ -7,6 +7,7 @@ import {
   type AdminRole,
 } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
+import { getAdminActionErrorMessage, logServerError } from "@/lib/error-messages";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -42,8 +43,8 @@ export async function assignAdminRole(input: {
     p_permissions: sanitizePermissions(input.permissions),
   });
   if (error) {
-    console.error("Assign admin role failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.roles.assign", error, { targetUserId: input.userId, role: input.role });
+    return { error: getAdminActionErrorMessage(error.message, "Administrator role could not be assigned.") };
   }
 
   revalidatePath("/admin/admins");
@@ -64,8 +65,8 @@ export async function revokeAdminRole(userId: string) {
     p_user_id: userId,
   });
   if (error) {
-    console.error("Revoke admin role failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.roles.revoke", error, { targetUserId: userId });
+    return { error: getAdminActionErrorMessage(error.message, "Administrator role could not be revoked.") };
   }
 
   revalidatePath("/admin/admins");

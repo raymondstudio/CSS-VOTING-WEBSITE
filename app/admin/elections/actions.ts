@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { canPerformAdminAction, type AdminPermission } from "@/lib/admin-permissions";
 import { getAdminContext } from "@/lib/auth";
+import { getAdminActionErrorMessage, logServerError } from "@/lib/error-messages";
 
 type ElectionStatus = "draft" | "upcoming" | "open" | "paused" | "closed" | "results_published" | "archived";
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -19,10 +20,10 @@ function validSchedule(title: string, startsAt: string, endsAt: string) {
   );
 }
 
-async function requirePerm(permission: AdminPermission) {
+async function getAuthorizedContext(permission: AdminPermission) {
   const context = await getAdminContext();
   if (!context || !canPerformAdminAction(context.adminProfile, permission)) {
-    throw new Error(`Missing required permission: ${permission}`);
+    return null;
   }
   return context;
 }
@@ -52,7 +53,9 @@ export async function createElection(
   if (!["draft", "upcoming"].includes(initialStatus)) {
     return { error: "New elections must start as Draft or Upcoming." };
   }
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { data, error } = await context.supabase.rpc("create_election", {
     p_title: title.trim(),
     p_starts_at: new Date(startsAt).toISOString(),
@@ -61,7 +64,10 @@ export async function createElection(
     p_status: initialStatus,
     p_is_visible: initialStatus === "draft" ? false : Boolean(isVisible),
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.create", error, { initialStatus });
+    return { error: getAdminActionErrorMessage(error.message, "Election could not be created. Verify the title and schedule.") };
+  }
   refreshElectionPages();
   return { success: true, electionId: data as string };
 }
@@ -76,7 +82,9 @@ export async function configureElection(
   if (!uuidPattern.test(electionId) || !validSchedule(title, startsAt, endsAt)) {
     return { error: "Election configuration is invalid." };
   }
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { error } = await context.supabase.rpc("configure_election", {
     p_election_id: electionId,
     p_title: title.trim(),
@@ -84,7 +92,10 @@ export async function configureElection(
     p_ends_at: new Date(endsAt).toISOString(),
     p_description: description.trim() || null,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.configure", error, { electionId });
+    return { error: getAdminActionErrorMessage(error.message, "Election settings could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
@@ -104,25 +115,35 @@ export async function transitionElection(
     return { error: "Select a valid estimated resume time." };
   }
 
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { error } = await context.supabase.rpc("transition_election", {
     p_election_id: electionId,
     p_status: status,
     p_resume_at: status === "paused" ? new Date(resumeAt!).toISOString() : null,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.transition", error, { electionId, status });
+    return { error: getAdminActionErrorMessage(error.message, "Election status could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
 
 export async function setResultsVisibility(electionId: string, visible: boolean) {
   if (!uuidPattern.test(electionId)) return { error: "Election ID is invalid." };
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { error } = await context.supabase.rpc("set_results_visibility", {
     p_election_id: electionId,
     p_visible: visible,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.results_visibility", error, { electionId, visible });
+    return { error: getAdminActionErrorMessage(error.message, "Results visibility could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
@@ -131,23 +152,33 @@ export async function setElectionVisibility(electionId: string, visible: boolean
   if (!uuidPattern.test(electionId) || typeof visible !== "boolean") {
     return { error: "Election visibility values are invalid." };
   }
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { error } = await context.supabase.rpc("set_election_visibility", {
     p_election_id: electionId,
     p_visible: visible,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.visibility", error, { electionId, visible });
+    return { error: getAdminActionErrorMessage(error.message, "Election visibility could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
 
 export async function deleteElection(electionId: string) {
   if (!uuidPattern.test(electionId)) return { error: "Election ID is invalid." };
-  const context = await requirePerm("manage_elections");
+  const context = await getAuthorizedContext("manage_elections");
+  if (!context) return { error: "Election management permission is required." };
+
   const { error } = await context.supabase.rpc("delete_election", {
     p_election_id: electionId,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.elections.delete", error, { electionId });
+    return { error: getAdminActionErrorMessage(error.message, "Election could not be deleted.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
@@ -170,7 +201,9 @@ export async function createPosition(
   ) {
     return { error: "Position details are invalid." };
   }
-  const context = await requirePerm("manage_positions");
+  const context = await getAuthorizedContext("manage_positions");
+  if (!context) return { error: "Position management permission is required." };
+
   const { error } = await context.supabase.from("positions").insert({
     election_id: electionId,
     title: title.trim(),
@@ -178,7 +211,10 @@ export async function createPosition(
     sort_order: sortOrder,
     max_selections: maxSelections,
   });
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.positions.create", error, { electionId });
+    return { error: getAdminActionErrorMessage(error.message, "Position could not be created.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
@@ -199,7 +235,9 @@ export async function updatePosition(
   ) {
     return { error: "Position details are invalid." };
   }
-  const context = await requirePerm("manage_positions");
+  const context = await getAuthorizedContext("manage_positions");
+  if (!context) return { error: "Position management permission is required." };
+
   const { error } = await context.supabase
     .from("positions")
     .update({
@@ -208,7 +246,10 @@ export async function updatePosition(
       max_selections: maxSelections,
     })
     .eq("id", positionId);
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.positions.update", error, { positionId });
+    return { error: getAdminActionErrorMessage(error.message, "Position could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }
@@ -220,13 +261,17 @@ export async function reorderPositions(
   if (!uuidPattern.test(positionA.id) || !uuidPattern.test(positionB.id)) {
     return { error: "Invalid position IDs." };
   }
-  const context = await requirePerm("manage_positions");
+  const context = await getAuthorizedContext("manage_positions");
+  if (!context) return { error: "Position management permission is required." };
+
   const [resA, resB] = await Promise.all([
     context.supabase.from("positions").update({ sort_order: positionB.sort_order }).eq("id", positionA.id),
     context.supabase.from("positions").update({ sort_order: positionA.sort_order }).eq("id", positionB.id),
   ]);
   if (resA.error || resB.error) {
-    return { error: resA.error?.message ?? resB.error?.message ?? "Failed to reorder positions." };
+    const err = resA.error ?? resB.error;
+    logServerError("admin.positions.reorder", err, { positionA: positionA.id, positionB: positionB.id });
+    return { error: getAdminActionErrorMessage(err?.message, "Positions could not be reordered.") };
   }
   refreshElectionPages();
   return { success: true };
@@ -236,9 +281,14 @@ export async function setPositionActive(positionId: string, active: boolean) {
   if (!uuidPattern.test(positionId) || typeof active !== "boolean") {
     return { error: "Position values are invalid." };
   }
-  const context = await requirePerm("manage_positions");
+  const context = await getAuthorizedContext("manage_positions");
+  if (!context) return { error: "Position management permission is required." };
+
   const { error } = await context.supabase.from("positions").update({ active }).eq("id", positionId);
-  if (error) return { error: error.message };
+  if (error) {
+    logServerError("admin.positions.toggle_active", error, { positionId, active });
+    return { error: getAdminActionErrorMessage(error.message, "Position status could not be updated.") };
+  }
   refreshElectionPages();
   return { success: true };
 }

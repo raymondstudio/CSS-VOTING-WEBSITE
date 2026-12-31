@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { getAdminContext } from "@/lib/auth";
+import { getAdminActionErrorMessage, logServerError } from "@/lib/error-messages";
 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const validCategories = ["verified_recount", "approved_reconciliation", "data_entry_correction"];
@@ -50,8 +51,8 @@ export async function requestResultCorrection(input: {
   });
 
   if (error) {
-    console.error("Result correction request failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.results.request_correction", error, { electionId: input.electionId });
+    return { error: getAdminActionErrorMessage(error.message, "Correction request could not be submitted.") };
   }
 
   revalidatePath("/admin/results");
@@ -84,8 +85,8 @@ export async function reviewResultCorrection(input: {
   });
 
   if (error) {
-    console.error("Result correction review failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.results.review_correction", error, { correctionId: input.correctionId, decision: input.decision });
+    return { error: getAdminActionErrorMessage(error.message, "Correction review could not be saved.") };
   }
 
   revalidatePath("/admin/results");
@@ -143,8 +144,8 @@ export async function applyResultAdjustment(input: {
   });
 
   if (error) {
-    console.error("Result adjustment failed.", error.message);
-    return { error: error.message };
+    logServerError("admin.results.apply_adjustment", error, { electionId: input.electionId });
+    return { error: getAdminActionErrorMessage(error.message, "Result adjustment could not be applied.") };
   }
 
   revalidatePath("/admin/results");
